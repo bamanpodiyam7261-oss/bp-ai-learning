@@ -13,7 +13,174 @@
 
 <header>
   <a class="brand" href="#">
-    <span class="logo">BP</span>
+    
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10172a">
+<title>BP AI Learning</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header>
+  <a class="brand" href="#">
+<img src="/bp-logo.png" class="bp-3d-logo" alt="BP Logo">
+    <span>
+      <b>BP AI Learning</b>
+      <small>Learn. Practice. Grow.</small>
+    </span>
+  </a>
+  <button id="logoutBtn" class="outline hidden">Logout</button>
+</header>
+
+<!-- FRONT PAGE -->
+<section id="welcomePage" class="section">
+  <div class="hero">
+    <div>
+      <span class="eyebrow">WELCOME TO BP AI LEARNING</span>
+      <h1>सीखने की नई शुरुआत</h1>
+      <p>अपनी भाषा में सीखें और AI Tutor की सहायता लें।</p>
+    </div>
+  </div>
+
+  <div class="adminform">
+    <h2>अपना Login चुनें</h2>
+
+    <button id="adminLoginBtn" class="primary">
+      Admin Login
+    </button>
+
+    <button id="studentLoginBtn" class="primary">
+      Student Login
+    </button>
+
+    <p>Students अपना नया Account भी बना सकते हैं।</p>
+  </div>
+</section>
+
+<!-- MAIN STUDENT / ADMIN DASHBOARD -->
+<main id="appMain" class="hidden">
+
+  <section id="studentDashboard" class="section hidden">
+    <div class="hero">
+      <div>
+        <span class="eyebrow">YOUR PERSONAL LEARNING SPACE</span>
+        <h1>सीखने की नई शुरुआत,<br>
+        <i>आपके अपने अंदाज़ में।</i></h1>
+        <p>फ्री कोर्स सीखें और AI Tutor से सवाल पूछें।</p>
+      </div>
+    </div>
+
+    <section class="section" id="courses">
+      <h2>Explore Courses</h2>
+      <input id="search" placeholder="Search courses...">
+      <div id="courseGrid" class="grid">
+        <p>Loading courses...</p>
+      </div>
+    </section>
+
+    <section id="tutor" class="section">
+      <h2>BP AI Tutor</h2>
+      <label>जवाब की भाषा
+        <select id="lang">
+          <option>Hindi</option>
+          <option>English</option>
+          <option>Telugu</option>
+          <option>Gondi</option>
+          <option>Marathi</option>
+          <option>Odia</option>
+          <option>Sanskrit</option>
+          <option>Russian</option>
+          <option>Chinese</option>
+        </select>
+      </label>
+
+      <div class="chatbox">
+        <div id="messages" class="messages">
+          <div class="bubble bot">
+            नमस्ते! मैं आपका BP AI Tutor हूँ।
+          </div>
+        </div>
+        <form id="chatForm">
+          <input id="chatInput" maxlength="4000"
+          placeholder="अपना सवाल लिखें..." required>
+          <button class="primary">Send</button>
+        </form>
+      </div>
+    </section>
+  </section>
+
+  <!-- ADMIN DASHBOARD -->
+  <section id="admin" class="section admin hidden">
+    <span class="eyebrow">CONTROL CENTER</span>
+    <h2>Admin Dashboard</h2>
+
+    <button id="refreshAdmin" class="outline">Refresh</button>
+    <div id="adminStats" class="metrics"></div>
+
+    <div class="adminform">
+      <h3>Add a course</h3>
+      <input id="cTitle" placeholder="Course title">
+      <input id="cDesc" placeholder="Description">
+      <input id="cContent" placeholder="Lesson content">
+      <button id="addCourse" class="primary">Add course</button>
+      <p id="adminMsg"></p>
+    </div>
+
+    <h3>All courses</h3>
+    <div id="adminCourses"></div>
+
+    <h3>Registered Students</h3>
+    <div id="adminUsers"></div>
+  </section>
+
+</main>
+
+<!-- LOGIN / REGISTRATION MODAL -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+
+    <button id="closeModal" class="close">×</button>
+
+    <h2 id="modalTitle">Welcome</h2>
+    <p id="modalHint">Login to continue.</p>
+
+    <form id="authForm">
+      <input id="authName" placeholder="Your name"
+      class="hidden">
+
+      <input id="authEmail" type="email"
+      placeholder="Email address" required>
+
+      <input id="authPassword" type="password"
+      placeholder="Password (minimum 8 characters)"
+      minlength="8" required>
+
+      <button id="authSubmit" class="primary">
+        Login
+      </button>
+    </form>
+
+    <button id="switchAuth" class="textbtn">
+      Create a new student account
+    </button>
+
+    <p id="authMsg"></p>
+  </div>
+</div>
+
+<footer>
+  <b>BP AI Learning</b>
+  <small>© 2026 BP AI Learning</small>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
     <span>
       <b>BP AI Learning</b>
       <small>Learn. Practice. Grow.</small>
