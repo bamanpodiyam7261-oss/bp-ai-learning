@@ -111,12 +111,40 @@ app.get("/manifest.json", (req, res) => {
 app.get("/sw.js", (req, res) => {
   res.sendFile(path.join(__dirname, "sw.js"));
 });
-app.listen(PORT,()=>{
- const email=process.env.ADMIN_EMAIL,pass=process.env.ADMIN_PASSWORD,name=process.env.ADMIN_NAME||"BP Admin";
- if(email&&pass){
-  const existing=db.prepare("SELECT id FROM users WHERE email=?").get(email.toLowerCase());
-  if(!existing){bcrypt.hash(pass,12).then(hash=>db.prepare("INSERT INTO users(name,email,password,role) VALUES(?,?,?,'admin')").run(name,email.toLowerCase(),hash));}
-  else db.prepare("UPDATE users SET role='admin' WHERE email=?").run(email.toLowerCase());
- }
- console.log(`BP AI Learning running at http://localhost:${PORT}`);
-});
+async function startServer() {
+  try {
+    const email = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+    const pass = process.env.ADMIN_PASSWORD;
+    const name = process.env.ADMIN_NAME || "BP Admin";
+
+    if (email && pass) {
+      const existing = db.prepare(
+        "SELECT id FROM users WHERE email=?"
+      ).get(email);
+
+      const hash = await bcrypt.hash(pass, 12);
+
+      if (existing) {
+        db.prepare(
+          "UPDATE users SET role='admin', password=? WHERE email=?"
+        ).run(hash, email);
+      } else {
+        db.prepare(
+          "INSERT INTO users(name,email,password,role) VALUES(?,?,?,'admin')"
+        ).run(name, email, hash);
+      }
+    } else {
+      console.warn("Admin credentials are not configured.");
+    }
+
+    app.listen(PORT, () => {
+      console.log(`BP AI Learning running on port ${PORT}`);
+    });
+
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
+}
+
+startServer();
