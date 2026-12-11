@@ -81,6 +81,30 @@ app.put("/api/admin/courses/:id",auth,admin,(req,res)=>{
 app.delete("/api/admin/courses/:id",auth,admin,(req,res)=>{db.prepare("DELETE FROM courses WHERE id=?").run(req.params.id);db.prepare("DELETE FROM progress WHERE course_id=?").run(req.params.id);res.json({ok:true});});
 app.get("/api/admin/users",auth,admin,(req,res)=>res.json(db.prepare("SELECT id,name,email,role,created_at FROM users ORDER BY id DESC LIMIT 200").all()));
 app.use("/api",(req,res)=>res.status(404).json({error:"API route not found"}));
+// Website Home Page
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
+
+// CSS File
+app.get("/style.css", (req, res) => {
+  res.sendFile(path.join(__dirname, "style.css"));
+});
+
+// JavaScript File
+app.get("/app.js", (req, res) => {
+  res.sendFile(path.join(__dirname, "app.js"));
+});
+
+// PWA Manifest
+app.get("/manifest.json", (req, res) => {
+  res.sendFile(path.join(__dirname, "manifest.json"));
+});
+
+// Service Worker
+app.get("/sw.js", (req, res) => {
+  res.sendFile(path.join(__dirname, "sw.js"));
+});
 app.listen(PORT,()=>{
  const email=process.env.ADMIN_EMAIL,pass=process.env.ADMIN_PASSWORD,name=process.env.ADMIN_NAME||"BP Admin";
  if(email&&pass){
