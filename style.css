@@ -37,3 +37,67 @@
     transform: perspective(400px) rotateY(8deg) translateY(-5px);
   }
 }
+/* BP AI Learning Mobile Layout Fix */
+
+#welcomePage .adminform {
+  display: block;
+  max-width: 620px;
+  margin: 25px auto 70px;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e8eaf1;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px #10172a0d;
+}
+
+#welcomePage .adminform h2 {
+  width: 100%;
+  margin: 0 0 22px;
+}
+
+#welcomePage .adminform button {
+  min-width: 160px;
+  margin: 0 10px 12px 0;
+}
+
+#welcomePage .adminform p {
+  margin-top: 12px;
+  color: #68758b;
+  width: 100%;
+}
+
+.bp-3d-logo {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+}
+
+@media(max-width:760px) {
+  header {
+    height: 76px;
+    padding: 0 12px;
+  }
+
+  .brand {
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .brand b {
+    font-size: 15px;
+  }
+
+  .brand small {
+    font-size: 9px;
+  }
+
+  #welcomePage .adminform {
+    margin: 20px 12px 55px;
+    padding: 22px;
+  }
+
+  #welcomePage .adminform button {
+    width: 100%;
+    margin: 8px 0;
+  }
+}
