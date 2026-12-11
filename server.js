@@ -101,7 +101,10 @@ app.get("/style.css", (req, res) => {
 app.get("/app.js", (req, res) => {
   res.sendFile(path.join(__dirname, "app.js"));
 });
-
+// BP 3D Logo
+app.get("/bp-logo.png", (req, res) => {
+  res.sendFile(path.join(__dirname, "bp-logo.png"));
+});
 // PWA Manifest
 app.get("/manifest.json", (req, res) => {
   res.sendFile(path.join(__dirname, "manifest.json"));
