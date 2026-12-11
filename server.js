@@ -3,6 +3,7 @@ const express=require("express"), helmet=require("helmet"), cors=require("cors")
 const rateLimit=require("express-rate-limit"), bcrypt=require("bcryptjs"), jwt=require("jsonwebtoken");
 const Database=require("better-sqlite3"), path=require("path");
 const app=express(), db=new Database(path.join(__dirname,"bp-learning.sqlite"));
+app.set('trust proxy', 1);
 const PORT=process.env.PORT||3000, SECRET=process.env.JWT_SECRET;
 if(!SECRET){console.error("Set JWT_SECRET in .env before starting.");process.exit(1);}
 app.use(helmet({contentSecurityPolicy:false}));
