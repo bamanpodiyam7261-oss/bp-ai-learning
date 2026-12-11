@@ -388,3 +388,8 @@ restore();
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
+console.log("BP APP JS LOADED");
+
+window.addEventListener("error", function(e) {
+  alert("JavaScript Error: " + e.message);
+});
