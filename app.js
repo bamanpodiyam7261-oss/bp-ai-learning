@@ -1,4 +1,4 @@
-
+alert("BP AI Learning JavaScript Loaded");
 let token = localStorage.getItem("bp_token");
 let user = null;
 let authMode = "login";
