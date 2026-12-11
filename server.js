@@ -65,7 +65,12 @@ app.post("/api/ai/chat",rateLimit({windowMs:60*1000,limit:12}),async(req,res)=>{
   const r=await fetch(base+"/chat/completions",{method:"POST",headers:{"Authorization":"Bearer "+process.env.AI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({model:process.env.AI_MODEL||"gpt-4o-mini",messages:[{role:"system",content:"You are BP AI Learning's patient tutor. Explain clearly at beginner level. Reply in "+language+" unless asked otherwise. Use examples and encourage learning."},...history.slice(-8).filter(x=>["user","assistant"].includes(x.role)),{role:"user",content:message.trim()}],temperature:0.6})});
   const data=await r.json();if(!r.ok)throw new Error(data.error?.message||"AI service error");
   res.json({reply:data.choices?.[0]?.message?.content||"माफ़ कीजिए, जवाब नहीं मिला।",demo:false});
- }catch(e){res.status(502).json({error:"AI सेवा से जवाब नहीं मिला। Server configuration जांचें।"});}
+ catch(e){
+  console.error("AI Tutor Error:", e.message);
+  res.status(502).json({
+    error:"AI सेवा से जवाब नहीं मिला। Server configuration जांचें"
+  });
+ }
 });
 app.get("/api/admin/stats",auth,admin,(req,res)=>res.json({users:db.prepare("SELECT COUNT(*) n FROM users WHERE role='student'").get().n,courses:db.prepare("SELECT COUNT(*) n FROM courses").get().n,completed:db.prepare("SELECT COUNT(*) n FROM progress WHERE completed=1").get().n}));
 app.get("/api/admin/courses",auth,admin,(req,res)=>res.json(db.prepare("SELECT * FROM courses ORDER BY id DESC").all()));
