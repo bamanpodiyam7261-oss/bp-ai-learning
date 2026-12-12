@@ -9,6 +9,8 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const Database = require("better-sqlite3");
 const path = require("path");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 
 const app = express();
 
@@ -79,6 +81,14 @@ CREATE TABLE IF NOT EXISTS progress (
   UNIQUE(user_id, course_id),
   FOREIGN KEY(user_id) REFERENCES users(id),
   FOREIGN KEY(course_id) REFERENCES courses(id)
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  email TEXT PRIMARY KEY,
+  otp_hash TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_sent_at INTEGER NOT NULL
 );
 `);
 
@@ -195,6 +205,284 @@ function admin(req, res, next) {
 }
 
 // --------------------
+// EMAIL OTP PASSWORD RESET
+// --------------------
+
+const mailer = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || "smtp.gmail.com",
+  port: Number(process.env.SMTP_PORT || 465),
+  secure: String(process.env.SMTP_SECURE).toLowerCase() === "true",
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS
+  },
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
+  socketTimeout: 20000
+});
+
+function makeOtpHash(email, otp) {
+  return crypto
+    .createHmac("sha256", SECRET)
+    .update(`${email}:${otp}`)
+    .digest("hex");
+}
+
+function safeEqualHex(a, b) {
+  const aBuffer = Buffer.from(a, "hex");
+  const bBuffer = Buffer.from(b, "hex");
+
+  return (
+    aBuffer.length === bBuffer.length &&
+    aBuffer.length > 0 &&
+    crypto.timingSafeEqual(aBuffer, bBuffer)
+  );
+}
+
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "बहुत अधिक अनुरोध हुए हैं। 15 मिनट बाद फिर कोशिश करें।"
+  }
+});
+
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "बहुत अधिक कोशिशें हुई हैं। 15 मिनट बाद फिर कोशिश करें।"
+  }
+});
+
+// --------------------
+// SEND EMAIL OTP
+// --------------------
+
+app.post(
+  "/api/auth/forgot-password",
+  forgotPasswordLimiter,
+  async (req, res) => {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      return res.status(400).json({
+        error: "कृपया सही ईमेल पता दर्ज करें।"
+      });
+    }
+
+    const genericResponse = {
+      ok: true,
+      message: "यदि यह ईमेल पंजीकृत है, तो OTP भेज दिया जाएगा।"
+    };
+
+    const user = db.prepare(
+      "SELECT id FROM users WHERE email = ?"
+    ).get(email);
+
+    if (!user) {
+      return res.json(genericResponse);
+    }
+
+    const now = Date.now();
+
+    const previous = db.prepare(
+      "SELECT last_sent_at FROM password_resets WHERE email = ?"
+    ).get(email);
+
+    if (previous && now - previous.last_sent_at < 60000) {
+      return res.status(429).json({
+        error: "नया OTP मांगने से पहले 1 मिनट रुकें।"
+      });
+    }
+
+    if (
+      !process.env.SMTP_USER ||
+      !process.env.SMTP_PASS ||
+      !process.env.SMTP_FROM
+    ) {
+      console.error("SMTP settings are incomplete.");
+
+      return res.status(503).json({
+        error: "ईमेल सेवा अभी उपलब्ध नहीं है।"
+      });
+    }
+
+    const otp = String(
+      crypto.randomInt(100000, 1000000)
+    );
+
+    const otpHash = makeOtpHash(email, otp);
+    const expiresAt = now + 5 * 60 * 1000;
+
+    db.prepare(`
+      INSERT INTO password_resets
+      (email, otp_hash, expires_at, attempts, last_sent_at)
+      VALUES (?, ?, ?, 0, ?)
+
+      ON CONFLICT(email) DO UPDATE SET
+        otp_hash = excluded.otp_hash,
+        expires_at = excluded.expires_at,
+        attempts = 0,
+        last_sent_at = excluded.last_sent_at
+    `).run(email, otpHash, expiresAt, now);
+
+    try {
+      await mailer.sendMail({
+        from: process.env.SMTP_FROM,
+        to: email,
+        subject: "BP AI Learning - Password Reset OTP",
+        text:
+          `आपका BP AI Learning OTP है: ${otp}\n\n` +
+          "यह OTP केवल 5 मिनट तक मान्य है।\n" +
+          "अपना OTP किसी के साथ साझा न करें।"
+      });
+
+      return res.json(genericResponse);
+
+    } catch (error) {
+      db.prepare(
+        "DELETE FROM password_resets WHERE email = ?"
+      ).run(email);
+
+      console.error("OTP Email Error:", error.message);
+
+      return res.status(503).json({
+        error: "OTP ईमेल नहीं भेजा जा सका।"
+      });
+    }
+  }
+);
+
+// --------------------
+// VERIFY OTP & RESET PASSWORD
+// --------------------
+
+app.post(
+  "/api/auth/reset-password",
+  resetPasswordLimiter,
+  async (req, res) => {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+
+    const otp = String(req.body?.otp || "").trim();
+
+    const newPassword = String(
+      req.body?.newPassword || ""
+    );
+
+    if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+      !/^\d{6}$/.test(otp) ||
+      newPassword.length < 8 ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({
+        error: "सही ईमेल, 6 अंकों का OTP और कम से कम 8 अक्षरों का नया पासवर्ड दें।"
+      });
+    }
+
+    const record = db.prepare(
+      "SELECT * FROM password_resets WHERE email = ?"
+    ).get(email);
+
+    if (
+      !record ||
+      Date.now() > record.expires_at ||
+      record.attempts >= 5
+    ) {
+      db.prepare(
+        "DELETE FROM password_resets WHERE email = ?"
+      ).run(email);
+
+      return res.status(400).json({
+        error: "OTP गलत या समाप्त हो गया है। नया OTP मांगें।"
+      });
+    }
+
+    const suppliedHash = makeOtpHash(email, otp);
+
+    if (!safeEqualHex(record.otp_hash, suppliedHash)) {
+      const nextAttempts = record.attempts + 1;
+
+      if (nextAttempts >= 5) {
+        db.prepare(
+          "DELETE FROM password_resets WHERE email = ?"
+        ).run(email);
+      } else {
+        db.prepare(`
+          UPDATE password_resets
+          SET attempts = ?
+          WHERE email = ?
+        `).run(nextAttempts, email);
+      }
+
+      return res.status(400).json({
+        error: "OTP गलत है।"
+      });
+    }
+
+    const user = db.prepare(
+      "SELECT id FROM users WHERE email = ?"
+    ).get(email);
+
+    if (!user) {
+      db.prepare(
+        "DELETE FROM password_resets WHERE email = ?"
+      ).run(email);
+
+      return res.status(400).json({
+        error: "पासवर्ड रीसेट नहीं हो सका।"
+      });
+    }
+
+    try {
+      const passwordHash = await bcrypt.hash(
+        newPassword,
+        12
+      );
+
+      const updateUser = db.prepare(
+        "UPDATE users SET password = ? WHERE email = ?"
+      );
+
+      const deleteOtp = db.prepare(
+        "DELETE FROM password_resets WHERE email = ?"
+      );
+
+      const finishReset = db.transaction(() => {
+        updateUser.run(passwordHash, email);
+        deleteOtp.run(email);
+      });
+
+      finishReset();
+
+      return res.json({
+        ok: true,
+        message: "पासवर्ड सफलतापूर्वक बदल दिया गया है। अब नए पासवर्ड से लॉगिन करें।"
+      });
+
+    } catch (error) {
+      console.error("Password Reset Error:", error.message);
+
+      return res.status(500).json({
+        error: "पासवर्ड बदलते समय समस्या हुई।"
+      });
+    }
+  }
+);
+
+// --------------------
 // HEALTH CHECK
 // --------------------
 
@@ -202,7 +490,12 @@ app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
     app: "BP AI Learning",
-    aiConfigured: !!process.env.AI_API_KEY
+    aiConfigured: !!process.env.AI_API_KEY,
+    emailConfigured: !!(
+      process.env.SMTP_USER &&
+      process.env.SMTP_PASS &&
+      process.env.SMTP_FROM
+    )
   });
 });
 
@@ -214,13 +507,16 @@ app.post("/api/auth/register", async (req, res) => {
   const { name, email, password } = req.body || {};
 
   if (
-    !name ||
-    !email ||
-    !password ||
-    password.length < 8
+    typeof name !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !name.trim() ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    password.length < 8 ||
+    password.length > 128
   ) {
     return res.status(400).json({
-      error: "नाम, सही ईमेल और कम से कम 8 अक्षर का पासवर्ड दें।"
+      error: "नाम, सही ईमेल और 8 से 128 अक्षरों का पासवर्ड दें।"
     });
   }
 
@@ -247,8 +543,18 @@ app.post("/api/auth/register", async (req, res) => {
     });
 
   } catch (error) {
-    res.status(409).json({
-      error: "यह ईमेल पहले से पंजीकृत है।"
+    if (
+      String(error.code || "").includes("SQLITE_CONSTRAINT")
+    ) {
+      return res.status(409).json({
+        error: "यह ईमेल पहले से पंजीकृत है।"
+      });
+    }
+
+    console.error("Registration Error:", error.message);
+
+    res.status(500).json({
+      error: "रजिस्ट्रेशन पूरा नहीं हो सका।"
     });
   }
 });
@@ -258,15 +564,19 @@ app.post("/api/auth/register", async (req, res) => {
 // --------------------
 
 app.post("/api/auth/login", async (req, res) => {
-  const { email, password } = req.body || {};
+  const email = String(req.body?.email || "")
+    .toLowerCase()
+    .trim();
+
+  const password = String(req.body?.password || "");
 
   const user = db.prepare(
     "SELECT * FROM users WHERE email = ?"
-  ).get((email || "").toLowerCase().trim());
+  ).get(email);
 
   if (
     !user ||
-    !await bcrypt.compare(password || "", user.password)
+    !await bcrypt.compare(password, user.password)
   ) {
     return res.status(401).json({
       error: "ईमेल या पासवर्ड गलत है।"
@@ -376,7 +686,9 @@ app.post(
   "/api/ai/chat",
   rateLimit({
     windowMs: 60 * 1000,
-    limit: 12
+    limit: 12,
+    standardHeaders: true,
+    legacyHeaders: false
   }),
   async (req, res) => {
     const {
@@ -422,6 +734,7 @@ app.post(
           body: JSON.stringify({
             model:
               process.env.AI_MODEL || "gpt-4o-mini",
+
             messages: [
               {
                 role: "system",
@@ -431,16 +744,23 @@ app.post(
                   "Reply in " + language +
                   " unless asked otherwise. Use examples."
               },
-              ...history
+
+              ...(
+                Array.isArray(history) ? history : []
+              )
                 .slice(-8)
                 .filter(item =>
-                  ["user", "assistant"].includes(item.role)
+                  item &&
+                  ["user", "assistant"].includes(item.role) &&
+                  typeof item.content === "string"
                 ),
+
               {
                 role: "user",
                 content: message.trim()
               }
             ],
+
             temperature: 0.6
           })
         }
@@ -465,7 +785,8 @@ app.post(
       console.error("AI Tutor Error:", error.message);
 
       res.status(502).json({
-        error: "AI सेवा से जवाब नहीं मिला। Server configuration जांचें।"
+        error:
+          "AI सेवा से जवाब नहीं मिला। Server configuration जांचें।"
       });
     }
   }
