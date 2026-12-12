@@ -1,4 +1,12 @@
 
+"use strict";
+
+// ============================================
+// BP AI LEARNING - COMPLETE APP.JS
+// Login + OTP + Courses + AI Tutor + Admin
+// + BP AI 3D Virtual Teachers
+// ============================================
+
 let token = localStorage.getItem("bp_token");
 let user = null;
 let authMode = "login";
@@ -13,35 +21,57 @@ const api = async (url, opts = {}) => {
     ...(opts.headers || {})
   };
 
-  if (token) headers.Authorization = "Bearer " + token;
+  if (token) {
+    headers.Authorization = "Bearer " + token;
+  }
 
-  const r = await fetch(url, { ...opts, headers });
-  const d = await r.json().catch(() => ({}));
+  const response = await fetch(url, {
+    ...opts,
+    headers
+  });
 
-  if (!r.ok) throw new Error(d.error || "Request failed");
-  return d;
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+
+  return data;
 };
 
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, c => ({
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
-  }[c]));
+  }[char]));
 }
 
-// ---------------- AUTH SYSTEM ----------------
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
+// ============================================
+// AUTH SYSTEM
+// ============================================
 
 function openAuth(role = "student") {
   loginRole = role;
   authMode = "login";
+
   syncAuth();
-  $("modal").classList.remove("hidden");
+
+  if ($("modal")) {
+    $("modal").classList.remove("hidden");
+  }
 }
 
 function syncAuth() {
+  if (!$("modalTitle")) return;
+
   $("modalTitle").textContent =
     loginRole === "admin"
       ? "Admin Login"
@@ -57,16 +87,19 @@ function syncAuth() {
         : "अपना नया Student account बनाएं।";
 
   $("authName").classList.toggle(
-    "hidden", authMode === "login"
+    "hidden",
+    authMode === "login"
   );
 
-  $("authName").required = authMode === "register";
+  $("authName").required =
+    authMode === "register";
 
   $("authSubmit").textContent =
     authMode === "login" ? "Login" : "Register";
 
   $("switchAuth").classList.toggle(
-    "hidden", loginRole === "admin"
+    "hidden",
+    loginRole === "admin"
   );
 
   $("switchAuth").textContent =
@@ -74,170 +107,266 @@ function syncAuth() {
       ? "Create a new student account"
       : "Already have an account? Login";
 
-  $("authMsg").textContent = "";
+  $("forgotPasswordBtn").classList.toggle(
+    "hidden",
+    loginRole === "admin" || authMode !== "login"
+  );
+
+  setText("authMsg", "");
 }
 
-$("adminLoginBtn").onclick = () => openAuth("admin");
-$("studentLoginBtn").onclick = () => openAuth("student");
+if ($("adminLoginBtn")) {
+  $("adminLoginBtn").onclick = () => openAuth("admin");
+}
 
-$("closeModal").onclick = () => {
-  $("modal").classList.add("hidden");
-};
+if ($("studentLoginBtn")) {
+  $("studentLoginBtn").onclick = () => openAuth("student");
+}
 
-$("switchAuth").onclick = () => {
-  authMode = authMode === "login" ? "register" : "login";
-  syncAuth();
-};
+if ($("closeModal")) {
+  $("closeModal").onclick = () => {
+    $("modal").classList.add("hidden");
+  };
+}
 
-$("authForm").onsubmit = async e => {
-  e.preventDefault();
+if ($("switchAuth")) {
+  $("switchAuth").onclick = () => {
+    authMode =
+      authMode === "login" ? "register" : "login";
 
-  if (loginRole === "admin" && authMode === "register") {
-    $("authMsg").textContent = "Admin Registration बंद है।";
-    return;
-  }
+    syncAuth();
+  };
+}
 
-  try {
-    const d = await api("/api/auth/" + authMode, {
-      method: "POST",
-      body: JSON.stringify({
-        name: $("authName").value.trim(),
-        email: $("authEmail").value.trim(),
-        password: $("authPassword").value
-      })
-    });
+if ($("authForm")) {
+  $("authForm").onsubmit = async event => {
+    event.preventDefault();
 
     if (
-      (loginRole === "admin" && d.user.role !== "admin") ||
-      (loginRole === "student" && d.user.role !== "student")
+      loginRole === "admin" &&
+      authMode === "register"
     ) {
-      throw new Error("आपका Account इस Login के लिए अधिकृत नहीं है।");
+      setText("authMsg", "Admin Registration बंद है।");
+      return;
     }
 
-    token = d.token;
-    user = d.user;
+    try {
+      $("authSubmit").disabled = true;
 
-    localStorage.setItem("bp_token", token);
+      const data = await api(
+        "/api/auth/" + authMode,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: $("authName").value.trim(),
+            email: $("authEmail").value.trim(),
+            password: $("authPassword").value
+          })
+        }
+      );
 
-    $("modal").classList.add("hidden");
-    $("authForm").reset();
+      if (
+        (loginRole === "admin" &&
+          data.user.role !== "admin") ||
+        (loginRole === "student" &&
+          data.user.role !== "student")
+      ) {
+        throw new Error(
+          "आपका Account इस Login के लिए अधिकृत नहीं है।"
+        );
+      }
 
-    chatHistory = [];
-    updateAuth();
+      token = data.token;
+      user = data.user;
 
-  } catch (err) {
-    $("authMsg").textContent = err.message;
-  }
-};
+      localStorage.setItem("bp_token", token);
 
+      $("modal").classList.add("hidden");
+      $("authForm").reset();
 
-// ---------------- FORGOT PASSWORD OTP ----------------
+      chatHistory = [];
+      updateAuth();
+
+    } catch (error) {
+      setText("authMsg", error.message);
+    } finally {
+      $("authSubmit").disabled = false;
+    }
+  };
+}
+
+// ============================================
+// FORGOT PASSWORD - EMAIL OTP
+// ============================================
 
 let otpSent = false;
 
-$("forgotPasswordBtn").onclick = () => {
-  if (loginRole === "admin") return;
+if ($("forgotPasswordBtn")) {
+  $("forgotPasswordBtn").onclick = () => {
+    if (loginRole === "admin") return;
 
-  $("authForm").classList.add("hidden");
-  $("switchAuth").classList.add("hidden");
-  $("forgotPasswordBtn").classList.add("hidden");
-  $("forgotBox").classList.remove("hidden");
+    $("authForm").classList.add("hidden");
+    $("switchAuth").classList.add("hidden");
+    $("forgotPasswordBtn").classList.add("hidden");
 
-  $("forgotEmail").value = $("authEmail").value;
-  $("forgotMsg").textContent = "";
-  $("resetForm").classList.add("hidden");
-  otpSent = false;
-};
+    $("forgotBox").classList.remove("hidden");
 
-$("backToLogin").onclick = () => {
-  $("forgotBox").classList.add("hidden");
-  $("authForm").classList.remove("hidden");
-  $("switchAuth").classList.remove("hidden");
-  $("forgotPasswordBtn").classList.remove("hidden");
-  $("forgotForm").reset();
-  $("resetForm").reset();
-  otpSent = false;
-};
+    $("forgotEmail").value =
+      $("authEmail").value.trim();
 
-$("forgotForm").onsubmit = async e => {
-  e.preventDefault();
+    setText("forgotMsg", "");
 
-  try {
-    $("sendOtpBtn").disabled = true;
-    $("forgotMsg").textContent = "OTP भेजा जा रहा है...";
+    $("resetForm").classList.add("hidden");
 
-    const d = await api("/api/auth/forgot-password", {
-      method: "POST",
-      body: JSON.stringify({
-        email: $("forgotEmail").value.trim()
-      })
-    });
+    otpSent = false;
+  };
+}
 
-    otpSent = true;
-    $("resetForm").classList.remove("hidden");
-    $("forgotMsg").textContent =
-      d.message || "यदि Email Registered है तो OTP भेज दिया गया है।";
+if ($("backToLogin")) {
+  $("backToLogin").onclick = () => {
+    $("forgotBox").classList.add("hidden");
 
-  } catch (err) {
-    $("forgotMsg").textContent = err.message;
-  } finally {
-    $("sendOtpBtn").disabled = false;
-  }
-};
+    $("authForm").classList.remove("hidden");
+    $("switchAuth").classList.remove("hidden");
 
-$("resetForm").onsubmit = async e => {
-  e.preventDefault();
+    if (loginRole !== "admin") {
+      $("forgotPasswordBtn").classList.remove("hidden");
+    }
 
-  try {
-    const d = await api("/api/auth/reset-password", {
-      method: "POST",
-      body: JSON.stringify({
-        email: $("forgotEmail").value.trim(),
-        otp: $("resetOtp").value.trim(),
-        newPassword: $("newPassword").value
-      })
-    });
-
-    $("forgotMsg").textContent =
-      d.message || "Password सफलतापूर्वक बदल गया।";
-
+    $("forgotForm").reset();
     $("resetForm").reset();
 
-    setTimeout(() => {
-  const email = $("forgotEmail").value;
+    otpSent = false;
+  };
+}
 
-  $("backToLogin").click();
+if ($("forgotForm")) {
+  $("forgotForm").onsubmit = async event => {
+    event.preventDefault();
 
-  $("authEmail").value = email;
+    try {
+      $("sendOtpBtn").disabled = true;
 
-  $("authMsg").textContent =
-    "Password बदल गया। अब नए Password से Login करें।";
-}, 1200);
+      setText("forgotMsg", "OTP भेजा जा रहा है...");
 
+      const data = await api(
+        "/api/auth/forgot-password",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: $("forgotEmail").value.trim()
+          })
+        }
+      );
 
-  } catch (err) {
-    $("forgotMsg").textContent = err.message;
-  }
-};
+      otpSent = true;
 
-// ---------------- DASHBOARD ----------------
+      $("resetForm").classList.remove("hidden");
+
+      setText(
+        "forgotMsg",
+        data.message ||
+          "यदि Email Registered है तो OTP भेज दिया गया है।"
+      );
+
+    } catch (error) {
+      setText("forgotMsg", error.message);
+
+    } finally {
+      $("sendOtpBtn").disabled = false;
+    }
+  };
+}
+
+if ($("resetForm")) {
+  $("resetForm").onsubmit = async event => {
+    event.preventDefault();
+
+    if (!otpSent) {
+      setText("forgotMsg", "पहले OTP प्राप्त करें।");
+      return;
+    }
+
+    try {
+      const data = await api(
+        "/api/auth/reset-password",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            email: $("forgotEmail").value.trim(),
+            otp: $("resetOtp").value.trim(),
+            newPassword: $("newPassword").value
+          })
+        }
+      );
+
+      const email = $("forgotEmail").value.trim();
+
+      setText(
+        "forgotMsg",
+        data.message || "Password सफलतापूर्वक बदल गया।"
+      );
+
+      $("resetForm").reset();
+
+      setTimeout(() => {
+        $("backToLogin").click();
+
+        $("authEmail").value = email;
+
+        setText(
+          "authMsg",
+          "Password बदल गया। अब नए Password से Login करें।"
+        );
+      }, 1200);
+
+    } catch (error) {
+      setText("forgotMsg", error.message);
+    }
+  };
+}
+
+// ============================================
+// DASHBOARD
+// ============================================
 
 function updateAuth() {
   const loggedIn = !!(token && user);
 
-  $("welcomePage").classList.toggle("hidden", loggedIn);
-  $("appMain").classList.toggle("hidden", !loggedIn);
-  $("logoutBtn").classList.toggle("hidden", !loggedIn);
+  if ($("welcomePage")) {
+    $("welcomePage").classList.toggle(
+      "hidden",
+      loggedIn
+    );
+  }
 
-  $("studentDashboard").classList.toggle(
-    "hidden",
-    !(loggedIn && user.role === "student")
-  );
+  if ($("appMain")) {
+    $("appMain").classList.toggle(
+      "hidden",
+      !loggedIn
+    );
+  }
 
-  $("admin").classList.toggle(
-    "hidden",
-    !(loggedIn && user.role === "admin")
-  );
+  if ($("logoutBtn")) {
+    $("logoutBtn").classList.toggle(
+      "hidden",
+      !loggedIn
+    );
+  }
+
+  if ($("studentDashboard")) {
+    $("studentDashboard").classList.toggle(
+      "hidden",
+      !(loggedIn && user.role === "student")
+    );
+  }
+
+  if ($("admin")) {
+    $("admin").classList.toggle(
+      "hidden",
+      !(loggedIn && user.role === "admin")
+    );
+  }
 
   if (loggedIn && user.role === "student") {
     loadCourses();
@@ -248,23 +377,39 @@ function updateAuth() {
   }
 }
 
-// ---------------- LOGOUT ----------------
+// ============================================
+// LOGOUT
+// ============================================
 
-$("logoutBtn").onclick = () => {
-  token = null;
-  user = null;
-  chatHistory = [];
+if ($("logoutBtn")) {
+  $("logoutBtn").onclick = () => {
+    token = null;
+    user = null;
+    chatHistory = [];
+    bpStudioHistory = [];
 
-  localStorage.removeItem("bp_token");
+    localStorage.removeItem("bp_token");
 
-  $("authForm").reset();
-  $("messages").innerHTML =
-    '<div class="bubble bot">नमस्ते! मैं आपका BP AI Tutor हूँ।</div>';
+    if ($("authForm")) {
+      $("authForm").reset();
+    }
 
-  updateAuth();
-};
+    if ($("messages")) {
+      $("messages").innerHTML =
+        '<div class="bubble bot">नमस्ते! मैं आपका BP AI Tutor हूँ।</div>';
+    }
 
-// ---------------- RESTORE LOGIN ----------------
+    if ($("bpStudioMessages")) {
+      $("bpStudioMessages").innerHTML = "";
+    }
+
+    updateAuth();
+  };
+}
+
+// ============================================
+// RESTORE LOGIN
+// ============================================
 
 async function restore() {
   if (!token) {
@@ -273,213 +418,866 @@ async function restore() {
   }
 
   try {
-    const d = await api("/api/me");
-    user = d.user;
-  } catch (err) {
+    const data = await api("/api/me");
+    user = data.user;
+
+  } catch (error) {
     token = null;
     user = null;
+
     localStorage.removeItem("bp_token");
   }
 
   updateAuth();
 }
 
-// ---------------- COURSES ----------------
+// ============================================
+// COURSES
+// ============================================
 
 async function loadCourses() {
   try {
     const courses = await api("/api/courses");
+
     renderCourses(courses);
 
-    $("search").oninput = () => {
-      const q = $("search").value.toLowerCase();
+    if ($("search")) {
+      $("search").oninput = () => {
+        const query =
+          $("search").value.toLowerCase();
 
-      renderCourses(
-        courses.filter(c =>
-          (c.title + c.description + c.category)
-            .toLowerCase()
-            .includes(q)
-        )
-      );
-    };
-  } catch (e) {
-    $("courseGrid").textContent = e.message;
+        renderCourses(
+          courses.filter(course =>
+            (
+              course.title +
+              course.description +
+              course.category
+            ).toLowerCase().includes(query)
+          )
+        );
+      };
+    }
+
+  } catch (error) {
+    setText("courseGrid", error.message);
   }
 }
 
 function renderCourses(list) {
-  $("courseGrid").innerHTML = list.map(c => `
-    <article class="course">
-      <div class="courseicon">✦</div>
-      <small>${esc(c.category)} · ${esc(c.level)}</small>
-      <h3>${esc(c.title)}</h3>
-      <p>${esc(c.description)}</p>
-      <button onclick="openCourse(${c.id})">
-        Start learning →
-      </button>
-    </article>
-  `).join("") || "<p>No courses found.</p>";
+  if (!$("courseGrid")) return;
+
+  $("courseGrid").innerHTML =
+    list.map(course => `
+      <article class="course">
+        <div class="courseicon">✦</div>
+
+        <small>
+          ${esc(course.category)} · ${esc(course.level)}
+        </small>
+
+        <h3>${esc(course.title)}</h3>
+
+        <p>${esc(course.description)}</p>
+
+        <button onclick="openCourse(${Number(course.id)})">
+          Start learning →
+        </button>
+      </article>
+    `).join("") || "<p>No courses found.</p>";
 }
 
 async function openCourse(id) {
   try {
-    const c = await api("/api/courses/" + id);
+    const course = await api(
+      "/api/courses/" + id
+    );
 
-    const ok = confirm(
-      c.title + "\n\n" +
-      c.content +
+    const completed = confirm(
+      course.title +
+      "\n\n" +
+      course.content +
       "\n\nक्या आपने यह पाठ पूरा कर लिया?"
     );
 
-    if (ok) {
+    if (completed) {
       await api("/api/progress/" + id, {
         method: "POST",
-        body: JSON.stringify({ completed: true })
+        body: JSON.stringify({
+          completed: true
+        })
       });
 
       alert("आपकी Progress सुरक्षित हो गई!");
     }
-  } catch (e) {
-    alert(e.message);
+
+  } catch (error) {
+    alert(error.message);
   }
 }
 
-// ---------------- AI TUTOR ----------------
+// ============================================
+// MAIN AI TUTOR
+// ============================================
 
-$("chatForm").onsubmit = async e => {
-  e.preventDefault();
+if ($("chatForm")) {
+  $("chatForm").onsubmit = async event => {
+    event.preventDefault();
 
-  if (!user || user.role !== "student") return;
+    if (!user || user.role !== "student") {
+      alert("पहले Student Login करें।");
+      return;
+    }
 
-  const message = $("chatInput").value.trim();
-  if (!message) return;
+    const message =
+      $("chatInput").value.trim();
 
-  addBubble(message, "mine");
-  $("chatInput").value = "";
+    if (!message) return;
 
-  const pending = addBubble("सोच रहा हूँ…", "bot");
+    addBubble(message, "mine");
 
-  try {
-    const d = await api("/api/ai/chat", {
-      method: "POST",
-      body: JSON.stringify({
-        message,
-        language: $("lang").value,
-        history: chatHistory
-      })
-    });
+    $("chatInput").value = "";
 
-    pending.textContent =
-      d.reply + (d.demo ? "\n\n(Demo response)" : "");
+    const pending =
+      addBubble("सोच रहा हूँ…", "bot");
 
-    chatHistory.push(
-      { role: "user", content: message },
-      { role: "assistant", content: d.reply }
-    );
+    try {
+      const data = await api(
+        "/api/ai/chat",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            message,
+            language: $("lang").value,
+            history: chatHistory
+          })
+        }
+      );
 
-    chatHistory = chatHistory.slice(-8);
+      pending.textContent =
+        data.reply +
+        (data.demo ? "\n\n(Demo response)" : "");
 
-  } catch (err) {
-    pending.textContent = err.message;
-  }
-};
+      chatHistory.push(
+        { role: "user", content: message },
+        { role: "assistant", content: data.reply }
+      );
 
-function addBubble(text, cls) {
-  const el = document.createElement("div");
-  el.className = "bubble " + cls;
-  el.textContent = text;
+      chatHistory = chatHistory.slice(-8);
 
-  $("messages").appendChild(el);
-  $("messages").scrollTop = $("messages").scrollHeight;
-
-  return el;
+    } catch (error) {
+      pending.textContent = error.message;
+    }
+  };
 }
 
-// ---------------- ADMIN DASHBOARD ----------------
+function addBubble(message, type) {
+  const element = document.createElement("div");
+
+  element.className = "bubble " + type;
+  element.textContent = message;
+
+  if ($("messages")) {
+    $("messages").appendChild(element);
+
+    $("messages").scrollTop =
+      $("messages").scrollHeight;
+  }
+
+  return element;
+}
+
+// ============================================
+// ADMIN DASHBOARD
+// ============================================
 
 async function loadAdmin() {
   try {
-    const [s, c, u] = await Promise.all([
-      api("/api/admin/stats"),
-      api("/api/admin/courses"),
-      api("/api/admin/users")
-    ]);
+    const [stats, courses, users] =
+      await Promise.all([
+        api("/api/admin/stats"),
+        api("/api/admin/courses"),
+        api("/api/admin/users")
+      ]);
 
-    $("adminStats").innerHTML = `
-      <div><b>${s.users}</b><span>Students</span></div>
-      <div><b>${s.courses}</b><span>Courses</span></div>
-      <div><b>${s.completed}</b><span>Completed lessons</span></div>
-    `;
+    if ($("adminStats")) {
+      $("adminStats").innerHTML = `
+        <div>
+          <b>${Number(stats.users)}</b>
+          <span>Students</span>
+        </div>
 
-    $("adminCourses").innerHTML = c.map(x => `
-      <div class="adminrow">
-        <span>${esc(x.title)}</span>
-        <button onclick="deleteCourse(${x.id})">Delete</button>
-      </div>
-    `).join("");
+        <div>
+          <b>${Number(stats.courses)}</b>
+          <span>Courses</span>
+        </div>
 
-    $("adminUsers").innerHTML = u.map(x => `
-      <div class="adminrow">
-        <span>${esc(x.name)} · ${esc(x.email)}</span>
-        <small>${esc(x.role)}</small>
-      </div>
-    `).join("");
+        <div>
+          <b>${Number(stats.completed)}</b>
+          <span>Completed lessons</span>
+        </div>
+      `;
+    }
 
-  } catch (e) {
-    $("adminMsg").textContent = e.message;
+    if ($("adminCourses")) {
+      $("adminCourses").innerHTML =
+        courses.map(course => `
+          <div class="adminrow">
+            <span>${esc(course.title)}</span>
+
+            <button onclick="deleteCourse(${Number(course.id)})">
+              Delete
+            </button>
+          </div>
+        `).join("");
+    }
+
+    if ($("adminUsers")) {
+      $("adminUsers").innerHTML =
+        users.map(student => `
+          <div class="adminrow">
+            <span>
+              ${esc(student.name)} · ${esc(student.email)}
+            </span>
+
+            <small>${esc(student.role)}</small>
+          </div>
+        `).join("");
+    }
+
+  } catch (error) {
+    setText("adminMsg", error.message);
   }
 }
 
-$("refreshAdmin").onclick = loadAdmin;
+if ($("refreshAdmin")) {
+  $("refreshAdmin").onclick = loadAdmin;
+}
 
-$("addCourse").onclick = async () => {
-  try {
-    await api("/api/admin/courses", {
-      method: "POST",
-      body: JSON.stringify({
-        title: $("cTitle").value,
-        description: $("cDesc").value,
-        content: $("cContent").value
-      })
-    });
+if ($("addCourse")) {
+  $("addCourse").onclick = async () => {
+    try {
+      await api("/api/admin/courses", {
+        method: "POST",
+        body: JSON.stringify({
+          title: $("cTitle").value,
+          description: $("cDesc").value,
+          content: $("cContent").value
+        })
+      });
 
-    $("adminMsg").textContent = "Course added successfully!";
+      setText(
+        "adminMsg",
+        "Course added successfully!"
+      );
 
-    $("cTitle").value = "";
-    $("cDesc").value = "";
-    $("cContent").value = "";
+      $("cTitle").value = "";
+      $("cDesc").value = "";
+      $("cContent").value = "";
 
-    await loadAdmin();
+      await loadAdmin();
 
-  } catch (e) {
-    $("adminMsg").textContent = e.message;
-  }
-};
+    } catch (error) {
+      setText("adminMsg", error.message);
+    }
+  };
+}
 
 async function deleteCourse(id) {
   if (!confirm("Delete this course?")) return;
 
   try {
-    await api("/api/admin/courses/" + id, {
-      method: "DELETE"
-    });
+    await api(
+      "/api/admin/courses/" + id,
+      { method: "DELETE" }
+    );
 
     await loadAdmin();
 
-  } catch (e) {
-    alert(e.message);
+  } catch (error) {
+    alert(error.message);
   }
 }
 
-// ---------------- START APPLICATION ----------------
+// ============================================
+// BP AI 3D VIRTUAL TEACHERS
+// ============================================
+
+let bpActiveTeacher = "girl";
+let bpStudioHistory = [];
+let bpAvatarScenes = [];
+let bpRecognition = null;
+
+function createBPAvatar(canvasId, type) {
+  const canvas = $(canvasId);
+
+  if (!canvas || !window.THREE) {
+    console.warn(
+      "3D Avatar unavailable:",
+      canvasId
+    );
+    return;
+  }
+
+  const THREE = window.THREE;
+
+  try {
+    const scene = new THREE.Scene();
+
+    scene.background =
+      new THREE.Color(0x171d38);
+
+    const camera =
+      new THREE.PerspectiveCamera(
+        35,
+        1,
+        0.1,
+        100
+      );
+
+    camera.position.set(0, 1.2, 5);
+
+    const renderer =
+      new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false
+      });
+
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, 2)
+    );
+
+    scene.add(
+      new THREE.HemisphereLight(
+        0xffffff,
+        0x514477,
+        2
+      )
+    );
+
+    const mainLight =
+      new THREE.DirectionalLight(
+        0xffffff,
+        2
+      );
+
+    mainLight.position.set(3, 4, 5);
+    scene.add(mainLight);
+
+    const teacher = new THREE.Group();
+
+    const skin =
+      new THREE.MeshStandardMaterial({
+        color: 0xdca77f,
+        roughness: 0.8
+      });
+
+    const clothes =
+      new THREE.MeshStandardMaterial({
+        color:
+          type === "girl"
+            ? 0x9b65ff
+            : 0x287de0,
+        roughness: 0.6
+      });
+
+    const hair =
+      new THREE.MeshStandardMaterial({
+        color:
+          type === "girl"
+            ? 0x21152c
+            : 0x241b19
+      });
+
+    const white =
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff
+      });
+
+    const black =
+      new THREE.MeshStandardMaterial({
+        color: 0x181818
+      });
+
+    function sphere(
+      x, y, z,
+      sx, sy, sz,
+      material
+    ) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(
+          1,
+          32,
+          24
+        ),
+        material
+      );
+
+      mesh.position.set(x, y, z);
+      mesh.scale.set(sx, sy, sz);
+
+      teacher.add(mesh);
+
+      return mesh;
+    }
+
+    // Body
+    sphere(
+      0, -0.8, 0,
+      0.72, 0.85, 0.4,
+      clothes
+    );
+
+    // Neck
+    sphere(
+      0, 0.12, 0,
+      0.19, 0.25, 0.19,
+      skin
+    );
+
+    // Head
+    sphere(
+      0, 0.75, 0,
+      0.58, 0.72, 0.48,
+      skin
+    );
+
+    // Hair
+    sphere(
+      0, 1.12, -0.03,
+      0.60, 0.40, 0.50,
+      hair
+    );
+
+    if (type === "girl") {
+      sphere(
+        -0.52, 0.65, -0.05,
+        0.15, 0.70, 0.20,
+        hair
+      );
+
+      sphere(
+        0.52, 0.65, -0.05,
+        0.15, 0.70, 0.20,
+        hair
+      );
+    }
+
+    // Eyes
+    sphere(
+      -0.21, 0.80, 0.43,
+      0.075, 0.09, 0.045,
+      white
+    );
+
+    sphere(
+      0.21, 0.80, 0.43,
+      0.075, 0.09, 0.045,
+      white
+    );
+
+    sphere(
+      -0.21, 0.80, 0.47,
+      0.035, 0.05, 0.025,
+      black
+    );
+
+    sphere(
+      0.21, 0.80, 0.47,
+      0.035, 0.05, 0.025,
+      black
+    );
+
+    // Nose
+    sphere(
+      0, 0.60, 0.46,
+      0.07, 0.10, 0.09,
+      skin
+    );
+
+    // Smile
+    const smile = new THREE.Mesh(
+      new THREE.TorusGeometry(
+        0.12,
+        0.018,
+        8,
+        24,
+        Math.PI
+      ),
+      new THREE.MeshStandardMaterial({
+        color: 0x8b3434
+      })
+    );
+
+    smile.position.set(0, 0.49, 0.46);
+    smile.rotation.z = Math.PI;
+
+    teacher.add(smile);
+
+    // Shoulders
+    sphere(
+      -0.58, -0.48, 0,
+      0.28, 0.30, 0.32,
+      clothes
+    );
+
+    sphere(
+      0.58, -0.48, 0,
+      0.28, 0.30, 0.32,
+      clothes
+    );
+
+    scene.add(teacher);
+
+    function resize() {
+      const width =
+        canvas.clientWidth || 280;
+
+      const height =
+        canvas.clientHeight || 280;
+
+      renderer.setSize(
+        width,
+        height,
+        false
+      );
+
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+    }
+
+    resize();
+
+    bpAvatarScenes.push({
+      scene,
+      camera,
+      renderer,
+      teacher,
+      resize
+    });
+
+  } catch (error) {
+    console.error(
+      "Avatar creation error:",
+      error
+    );
+  }
+}
+
+// Create avatars once
+
+createBPAvatar("girlAvatar", "girl");
+createBPAvatar("manAvatar", "man");
+
+// 3D Animation
+
+let bpAnimationStarted = false;
+
+function animateBPStudio() {
+  if (bpAnimationStarted) return;
+
+  bpAnimationStarted = true;
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    bpAvatarScenes.forEach(item => {
+      item.teacher.rotation.y =
+        Math.sin(Date.now() * 0.0007) * 0.12;
+
+      item.renderer.render(
+        item.scene,
+        item.camera
+      );
+    });
+  }
+
+  animate();
+}
+
+if (window.THREE) {
+  animateBPStudio();
+}
+
+// Resize
+
+window.addEventListener("resize", () => {
+  bpAvatarScenes.forEach(item => {
+    item.resize();
+  });
+});
+
+// Select Teacher
+
+function selectBPTeacher(type) {
+  bpActiveTeacher = type;
+
+  if ($("girlSelectBtn")) {
+    $("girlSelectBtn").classList.toggle(
+      "active",
+      type === "girl"
+    );
+  }
+
+  if ($("manSelectBtn")) {
+    $("manSelectBtn").classList.toggle(
+      "active",
+      type === "man"
+    );
+  }
+
+  setText(
+    "girlStatus",
+    type === "girl"
+      ? "Teaching now"
+      : "Ready to teach"
+  );
+
+  setText(
+    "manStatus",
+    type === "man"
+      ? "Teaching now"
+      : "Ready to teach"
+  );
+}
+
+if ($("girlSelectBtn")) {
+  $("girlSelectBtn").onclick = () => {
+    selectBPTeacher("girl");
+  };
+}
+
+if ($("manSelectBtn")) {
+  $("manSelectBtn").onclick = () => {
+    selectBPTeacher("man");
+  };
+}
+
+// Studio Chat Bubble
+
+function addBPStudioBubble(message, type) {
+  if (!$("bpStudioMessages")) {
+    return null;
+  }
+
+  const bubble =
+    document.createElement("div");
+
+  bubble.className = "bubble " + type;
+  bubble.textContent = message;
+
+  $("bpStudioMessages").appendChild(bubble);
+
+  $("bpStudioMessages").scrollTop =
+    $("bpStudioMessages").scrollHeight;
+
+  return bubble;
+}
+
+// Studio AI Chat
+
+if ($("bpStudioChatForm")) {
+  $("bpStudioChatForm").onsubmit =
+    async event => {
+      event.preventDefault();
+
+      if (!user || user.role !== "student") {
+        addBPStudioBubble(
+          "पहले Student Login करें।",
+          "bot"
+        );
+        return;
+      }
+
+      const message =
+        $("bpStudioInput").value.trim();
+
+      if (!message) return;
+
+      const language =
+        $("bpStudioLang").value;
+
+      const teacherName =
+        bpActiveTeacher === "girl"
+          ? "AI Girl Teacher"
+          : "AI Man Teacher";
+
+      addBPStudioBubble(message, "mine");
+
+      $("bpStudioInput").value = "";
+
+      const pending =
+        addBPStudioBubble(
+          "Teacher जवाब तैयार कर रहे हैं...",
+          "bot"
+        );
+
+      try {
+        const data = await api(
+          "/api/ai/chat",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              message:
+                "You are " +
+                teacherName +
+                ", a friendly language learning teacher. " +
+                "Teach patiently with examples and correct mistakes. " +
+                "Answer in " +
+                language +
+                ". Student question: " +
+                message,
+
+              language,
+              history: bpStudioHistory
+            })
+          }
+        );
+
+        if (pending) {
+          pending.textContent =
+            data.reply +
+            (data.demo
+              ? "\n\n(Demo response)"
+              : "");
+        }
+
+        bpStudioHistory.push(
+          {
+            role: "user",
+            content: message
+          },
+          {
+            role: "assistant",
+            content: data.reply
+          }
+        );
+
+        bpStudioHistory =
+          bpStudioHistory.slice(-8);
+
+        speakBPTeacher(
+          data.reply,
+          language
+        );
+
+      } catch (error) {
+        if (pending) {
+          pending.textContent = error.message;
+        }
+      }
+    };
+}
+
+// ============================================
+// TEACHER VOICE
+// ============================================
+
+function speakBPTeacher(message, language) {
+  if (!("speechSynthesis" in window)) {
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const speech =
+    new SpeechSynthesisUtterance(message);
+
+  const voiceLanguages = {
+    Hindi: "hi-IN",
+    English: "en-IN",
+    Gondi: "hi-IN",
+    Telugu: "te-IN",
+    Marathi: "mr-IN",
+    Odia: "or-IN",
+    Sanskrit: "hi-IN",
+    Russian: "ru-RU",
+    Chinese: "zh-CN"
+  };
+
+  speech.lang =
+    voiceLanguages[language] || "hi-IN";
+
+  speech.rate = 0.95;
+
+  speech.pitch =
+    bpActiveTeacher === "girl"
+      ? 1.15
+      : 0.85;
+
+  window.speechSynthesis.speak(speech);
+}
+
+// ============================================
+// MICROPHONE INPUT
+// ============================================
+
+if ($("bpStudioMic")) {
+  $("bpStudioMic").onclick = () => {
+    const Recognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!Recognition) {
+      alert(
+        "इस Browser में Voice Input उपलब्ध नहीं है।"
+      );
+      return;
+    }
+
+    bpRecognition = new Recognition();
+
+    bpRecognition.lang =
+      $("bpStudioLang").value === "English"
+        ? "en-IN"
+        : "hi-IN";
+
+    bpRecognition.interimResults = false;
+
+    bpRecognition.onresult = event => {
+      $("bpStudioInput").value =
+        event.results[0][0].transcript;
+    };
+
+    bpRecognition.onerror = () => {
+      alert(
+        "Microphone की अनुमति जाँचें।"
+      );
+    };
+
+    bpRecognition.start();
+  };
+}
+
+// Stop Voice
+
+if ($("bpStudioStop")) {
+  $("bpStudioStop").onclick = () => {
+    if (bpRecognition) {
+      bpRecognition.stop();
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+}
+
+// ============================================
+// START APPLICATION
+// ============================================
 
 restore();
 
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("/sw.js").catch(() => {});
+  navigator.serviceWorker
+    .register("/sw.js")
+    .catch(error => {
+      console.warn(
+        "Service Worker error:",
+        error
+      );
+    });
 }
-console.log("BP APP JS LOADED");
 
-window.addEventListener("error", function(e) {
-  alert("JavaScript Error: " + e.message);
-});
+console.log("BP AI Learning Loaded");
