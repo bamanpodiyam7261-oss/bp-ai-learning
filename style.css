@@ -220,3 +220,77 @@ header #logoutBtn {
     border-radius: 15px;
   }
 }
+
+/* BP AI Learning - 3D Login Buttons */
+
+#adminLoginBtn,
+#studentLoginBtn {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  margin: 18px 0;
+  padding: 16px 22px;
+
+  border: 1px solid rgba(255,255,255,0.5);
+  border-radius: 18px;
+
+  background: linear-gradient(
+    135deg,
+    #a17aff 0%,
+    #8052ee 50%,
+    #6038d8 100%
+  );
+
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+
+  box-shadow:
+    0 8px 0 #4825ad,
+    0 14px 24px rgba(91, 54, 190, 0.35),
+    inset 0 2px 5px rgba(255,255,255,0.4);
+
+  cursor: pointer;
+  transition: all 0.2s ease;
+  transform: translateY(0);
+}
+
+/* Touch / Hover Glow */
+#adminLoginBtn:hover,
+#studentLoginBtn:hover {
+  background: linear-gradient(
+    135deg,
+    #b49aff,
+    #895cff,
+    #7044e8
+  );
+
+  box-shadow:
+    0 10px 0 #4825ad,
+    0 18px 28px rgba(91, 54, 190, 0.4),
+    inset 0 2px 8px rgba(255,255,255,0.5);
+
+  transform: translateY(-3px);
+}
+
+/* 3D Press Effect */
+#adminLoginBtn:active,
+#studentLoginBtn:active {
+  transform: translateY(6px);
+
+  box-shadow:
+    0 2px 0 #4825ad,
+    0 5px 10px rgba(91, 54, 190, 0.25),
+    inset 0 3px 8px rgba(0,0,0,0.15);
+}
+
+/* Mobile Design */
+@media (max-width: 760px) {
+  #adminLoginBtn,
+  #studentLoginBtn {
+    min-height: 62px;
+    font-size: 18px;
+    border-radius: 16px;
+  }
+}
