@@ -260,7 +260,7 @@ const resetPasswordLimiter = rateLimit({
 });
 
 // --------------------
-// SEND EMAIL OTP
+// FORGOT PASSWORD
 // --------------------
 
 app.post(
@@ -271,100 +271,90 @@ app.post(
       .trim()
       .toLowerCase();
 
-    if (
-      email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
-        error: "कृपया सही ईमेल पता दर्ज करें।"
+        error: "सही Email दर्ज करें।"
       });
     }
 
-    const genericResponse = {
-      ok: true,
-      message: "यदि यह ईमेल पंजीकृत है, तो OTP भेज दिया जाएगा।"
-    };
-
-    const user = db.prepare(
-      "SELECT id FROM users WHERE email = ?"
-    ).get(email);
-
-    if (!user) {
-      return res.json(genericResponse);
-    }
-
-    const now = Date.now();
-
-    const previous = db.prepare(
-      "SELECT last_sent_at FROM password_resets WHERE email = ?"
-    ).get(email);
-
-    if (previous && now - previous.last_sent_at < 60000) {
-      return res.status(429).json({
-        error: "नया OTP मांगने से पहले 1 मिनट रुकें।"
-      });
-    }
-
-    if (
-      !process.env.SMTP_USER ||
-      !process.env.SMTP_PASS ||
-      !process.env.SMTP_FROM
-    ) {
-      console.error("SMTP settings are incomplete.");
-
-      return res.status(503).json({
-        error: "ईमेल सेवा अभी उपलब्ध नहीं है।"
-      });
-    }
-
-    const otp = String(
-      crypto.randomInt(100000, 1000000)
-    );
-
-    const otpHash = makeOtpHash(email, otp);
-    const expiresAt = now + 5 * 60 * 1000;
-
-    db.prepare(`
-      INSERT INTO password_resets
-      (email, otp_hash, expires_at, attempts, last_sent_at)
-      VALUES (?, ?, ?, 0, ?)
-
-      ON CONFLICT(email) DO UPDATE SET
-        otp_hash = excluded.otp_hash,
-        expires_at = excluded.expires_at,
-        attempts = 0,
-        last_sent_at = excluded.last_sent_at
-    `).run(email, otpHash, expiresAt, now);
+    const genericMessage =
+      "यदि यह Email Registered है तो OTP भेज दिया गया है।";
 
     try {
+      const existing = db.prepare(
+        "SELECT id FROM users WHERE email = ?"
+      ).get(email);
+
+      if (!existing) {
+        return res.json({
+          ok: true,
+          message: genericMessage
+        });
+      }
+
+      const now = Date.now();
+
+      const previous = db.prepare(
+        "SELECT last_sent_at FROM password_resets WHERE email = ?"
+      ).get(email);
+
+      if (
+        previous &&
+        now - previous.last_sent_at < 60 * 1000
+      ) {
+        return res.status(429).json({
+          error: "कृपया नया OTP माँगने से पहले 1 मिनट रुकें।"
+        });
+      }
+
+      const otp = crypto
+        .randomInt(100000, 1000000)
+        .toString();
+
+      const otpHash = makeOtpHash(email, otp);
+
+      db.prepare(`
+        INSERT INTO password_resets
+        (email, otp_hash, expires_at, attempts, last_sent_at)
+        VALUES (?, ?, ?, 0, ?)
+        ON CONFLICT(email) DO UPDATE SET
+          otp_hash = excluded.otp_hash,
+          expires_at = excluded.expires_at,
+          attempts = 0,
+          last_sent_at = excluded.last_sent_at
+      `).run(
+        email,
+        otpHash,
+        now + 5 * 60 * 1000,
+        now
+      );
+
       await mailer.sendMail({
-        from: process.env.SMTP_FROM,
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
         to: email,
         subject: "BP AI Learning - Password Reset OTP",
         text:
           `आपका BP AI Learning OTP है: ${otp}\n\n` +
-          "यह OTP केवल 5 मिनट तक मान्य है।\n" +
-          "अपना OTP किसी के साथ साझा न करें।"
+          "यह OTP 5 मिनट तक मान्य है। इसे किसी से साझा न करें।"
       });
 
-      return res.json(genericResponse);
+      return res.json({
+        ok: true,
+        message: genericMessage
+      });
 
     } catch (error) {
-      db.prepare(
-        "DELETE FROM password_resets WHERE email = ?"
-      ).run(email);
+      console.error("Forgot Password Error:", error.message);
 
-      console.error("OTP Email Error:", error.message);
-
-      return res.status(503).json({
-        error: "OTP ईमेल नहीं भेजा जा सका।"
+      return res.status(500).json({
+        error: "Email भेजने में समस्या हुई। SMTP configuration जाँचें।"
       });
     }
   }
 );
 
 // --------------------
-// VERIFY OTP & RESET PASSWORD
+// RESET PASSWORD
 // --------------------
 
 app.post(
@@ -376,77 +366,79 @@ app.post(
       .toLowerCase();
 
     const otp = String(req.body?.otp || "").trim();
+    const newPassword = String(req.body?.newPassword || "");
 
-    const newPassword = String(
-      req.body?.newPassword || ""
-    );
-
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      !/^\d{6}$/.test(otp) ||
-      newPassword.length < 8 ||
-      newPassword.length > 128
-    ) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({
-        error: "सही ईमेल, 6 अंकों का OTP और कम से कम 8 अक्षरों का नया पासवर्ड दें।"
+        error: "सही Email दर्ज करें।"
       });
     }
 
-    const record = db.prepare(
-      "SELECT * FROM password_resets WHERE email = ?"
-    ).get(email);
-
-    if (
-      !record ||
-      Date.now() > record.expires_at ||
-      record.attempts >= 5
-    ) {
-      db.prepare(
-        "DELETE FROM password_resets WHERE email = ?"
-      ).run(email);
-
+    if (!/^\d{6}$/.test(otp)) {
       return res.status(400).json({
-        error: "OTP गलत या समाप्त हो गया है। नया OTP मांगें।"
+        error: "6 अंकों का OTP दर्ज करें।"
       });
     }
 
-    const suppliedHash = makeOtpHash(email, otp);
-
-    if (!safeEqualHex(record.otp_hash, suppliedHash)) {
-      const nextAttempts = record.attempts + 1;
-
-      if (nextAttempts >= 5) {
-        db.prepare(
-          "DELETE FROM password_resets WHERE email = ?"
-        ).run(email);
-      } else {
-        db.prepare(`
-          UPDATE password_resets
-          SET attempts = ?
-          WHERE email = ?
-        `).run(nextAttempts, email);
-      }
-
+    if (newPassword.length < 8 || newPassword.length > 128) {
       return res.status(400).json({
-        error: "OTP गलत है।"
-      });
-    }
-
-    const user = db.prepare(
-      "SELECT id FROM users WHERE email = ?"
-    ).get(email);
-
-    if (!user) {
-      db.prepare(
-        "DELETE FROM password_resets WHERE email = ?"
-      ).run(email);
-
-      return res.status(400).json({
-        error: "पासवर्ड रीसेट नहीं हो सका।"
+        error: "नया Password 8 से 128 अक्षरों का होना चाहिए।"
       });
     }
 
     try {
+      const record = db.prepare(`
+        SELECT * FROM password_resets
+        WHERE email = ?
+      `).get(email);
+
+      if (!record) {
+        return res.status(400).json({
+          error: "OTP गलत या समाप्त हो चुका है। नया OTP लें।"
+        });
+      }
+
+      if (
+        Date.now() > record.expires_at ||
+        record.attempts >= 5
+      ) {
+        db.prepare(
+          "DELETE FROM password_resets WHERE email = ?"
+        ).run(email);
+
+        return res.status(400).json({
+          error: "OTP समाप्त हो गया है। नया OTP लें।"
+        });
+      }
+
+      const submittedHash = makeOtpHash(email, otp);
+
+      if (!safeEqualHex(record.otp_hash, submittedHash)) {
+        db.prepare(`
+          UPDATE password_resets
+          SET attempts = attempts + 1
+          WHERE email = ?
+        `).run(email);
+
+        return res.status(400).json({
+          error: "OTP गलत है। दोबारा जाँचें।"
+        });
+      }
+
+      const userExists = db.prepare(
+        "SELECT id FROM users WHERE email = ?"
+      ).get(email);
+
+      if (!userExists) {
+        db.prepare(
+          "DELETE FROM password_resets WHERE email = ?"
+        ).run(email);
+
+        return res.status(400).json({
+          error: "Account नहीं मिला।"
+        });
+      }
+
       const passwordHash = await bcrypt.hash(
         newPassword,
         12
@@ -469,14 +461,14 @@ app.post(
 
       return res.json({
         ok: true,
-        message: "पासवर्ड सफलतापूर्वक बदल दिया गया है। अब नए पासवर्ड से लॉगिन करें।"
+        message: "Password सफलतापूर्वक बदल गया। अब नए Password से Login करें।"
       });
 
     } catch (error) {
       console.error("Password Reset Error:", error.message);
 
       return res.status(500).json({
-        error: "पासवर्ड बदलते समय समस्या हुई।"
+        error: "Password बदलते समय समस्या हुई।"
       });
     }
   }
@@ -490,7 +482,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
     app: "BP AI Learning",
-    aiConfigured: !!process.env.AI_API_KEY,
+    aiConfigured: !!process.env.GEMINI_API_KEY,
     emailConfigured: !!(
       process.env.SMTP_USER &&
       process.env.SMTP_PASS &&
@@ -516,7 +508,7 @@ app.post("/api/auth/register", async (req, res) => {
     password.length > 128
   ) {
     return res.status(400).json({
-      error: "नाम, सही ईमेल और 8 से 128 अक्षरों का पासवर्ड दें।"
+      error: "नाम, सही Email और 8 से 128 अक्षरों का Password जरूरी है।"
     });
   }
 
@@ -528,72 +520,91 @@ app.post("/api/auth/register", async (req, res) => {
       VALUES (?, ?, ?)
     `).run(
       name.trim(),
-      email.toLowerCase().trim(),
+      email.trim().toLowerCase(),
       hash
     );
 
     const user = db.prepare(`
       SELECT id, name, email, role
-      FROM users WHERE id = ?
+      FROM users
+      WHERE id = ?
     `).get(info.lastInsertRowid);
 
-    res.json({
+    return res.status(201).json({
+      ok: true,
       token: tokenFor(user),
       user
     });
 
   } catch (error) {
-    if (
-      String(error.code || "").includes("SQLITE_CONSTRAINT")
-    ) {
+    if (String(error.message).includes("UNIQUE")) {
       return res.status(409).json({
-        error: "यह ईमेल पहले से पंजीकृत है।"
+        error: "यह Email पहले से Registered है।"
       });
     }
 
-    console.error("Registration Error:", error.message);
+    console.error("Register Error:", error.message);
 
-    res.status(500).json({
-      error: "रजिस्ट्रेशन पूरा नहीं हो सका।"
+    return res.status(500).json({
+      error: "Registration पूरा नहीं हो सका।"
     });
   }
 });
 
 // --------------------
-// LOGIN
+// STUDENT / ADMIN LOGIN
 // --------------------
 
 app.post("/api/auth/login", async (req, res) => {
-  const email = String(req.body?.email || "")
-    .toLowerCase()
-    .trim();
-
-  const password = String(req.body?.password || "");
-
-  const user = db.prepare(
-    "SELECT * FROM users WHERE email = ?"
-  ).get(email);
+  const { email, password } = req.body || {};
 
   if (
-    !user ||
-    !await bcrypt.compare(password, user.password)
+    typeof email !== "string" ||
+    typeof password !== "string" ||
+    !email.trim() ||
+    !password
   ) {
-    return res.status(401).json({
-      error: "ईमेल या पासवर्ड गलत है।"
+    return res.status(400).json({
+      error: "Email और Password दर्ज करें।"
     });
   }
 
-  const safeUser = {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role
-  };
+  try {
+    const user = db.prepare(`
+      SELECT id, name, email, password, role
+      FROM users
+      WHERE email = ?
+    `).get(email.trim().toLowerCase());
 
-  res.json({
-    token: tokenFor(safeUser),
-    user: safeUser
-  });
+    if (
+      !user ||
+      !(await bcrypt.compare(password, user.password))
+    ) {
+      return res.status(401).json({
+        error: "Email या Password गलत है।"
+      });
+    }
+
+    const safeUser = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role
+    };
+
+    return res.json({
+      ok: true,
+      token: tokenFor(safeUser),
+      user: safeUser
+    });
+
+  } catch (error) {
+    console.error("Login Error:", error.message);
+
+    return res.status(500).json({
+      error: "Login में समस्या हुई।"
+    });
+  }
 });
 
 // --------------------
@@ -601,7 +612,19 @@ app.post("/api/auth/login", async (req, res) => {
 // --------------------
 
 app.get("/api/me", auth, (req, res) => {
-  res.json({ user: req.user });
+  const user = db.prepare(`
+    SELECT id, name, email, role
+    FROM users
+    WHERE id = ?
+  `).get(req.user.id);
+
+  if (!user) {
+    return res.status(404).json({
+      error: "Account नहीं मिला।"
+    });
+  }
+
+  res.json({ user });
 });
 
 // --------------------
@@ -679,7 +702,7 @@ app.get("/api/progress", auth, (req, res) => {
 });
 
 // --------------------
-// AI TUTOR
+// GEMINI AI TUTOR
 // --------------------
 
 app.post(
@@ -707,133 +730,174 @@ app.post(
       });
     }
 
-    if (!process.env.AI_API_KEY) {
-      return res.json({
-        reply:
-          "AI Tutor अभी Demo Mode में है। आपका सवाल: " +
-          message.trim(),
-        demo: true
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+      return res.status(503).json({
+        error: "Gemini API Key सेट नहीं है। Render Environment जाँचें।"
       });
     }
 
     try {
-      const base = (
-        process.env.AI_BASE_URL ||
-        "https://api.openai.com/v1"
-      ).replace(/\/$/, "");
+      const contents = [];
+
+      const safeHistory = Array.isArray(history)
+        ? history.slice(-8)
+        : [];
+
+      for (const item of safeHistory) {
+        if (
+          item &&
+          ["user", "assistant"].includes(item.role) &&
+          typeof item.content === "string" &&
+          item.content.trim()
+        ) {
+          contents.push({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [
+              { text: item.content.slice(0, 4000) }
+            ]
+          });
+        }
+      }
+
+      contents.push({
+        role: "user",
+        parts: [
+          { text: message.trim() }
+        ]
+      });
+
+      const model =
+        process.env.GEMINI_MODEL || "gemini-2.5-flash";
 
       const response = await fetch(
-        base + "/chat/completions",
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
           headers: {
-            "Authorization":
-              "Bearer " + process.env.AI_API_KEY,
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
           },
           body: JSON.stringify({
-            model:
-              process.env.AI_MODEL || "gpt-4o-mini",
-
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are BP AI Learning's patient tutor. " +
-                  "Explain clearly at beginner level. " +
-                  "Reply in " + language +
-                  " unless asked otherwise. Use examples."
-              },
-
-              ...(
-                Array.isArray(history) ? history : []
-              )
-                .slice(-8)
-                .filter(item =>
-                  item &&
-                  ["user", "assistant"].includes(item.role) &&
-                  typeof item.content === "string"
-                ),
-
-              {
-                role: "user",
-                content: message.trim()
-              }
-            ],
-
-            temperature: 0.6
+            systemInstruction: {
+              parts: [{
+                text:
+                  "You are BP AI Learning's patient and friendly tutor. " +
+                  "Explain clearly at beginner level. Reply in " +
+                  String(language).slice(0, 40) +
+                  " unless the user asks otherwise. Use simple language, " +
+                  "examples and step-by-step explanations."
+              }]
+            },
+            contents,
+            generationConfig: {
+              temperature: 0.6,
+              maxOutputTokens: 2048
+            }
           })
         }
       );
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        throw new Error(
-          data.error?.message || "AI service error"
+        console.error(
+          "Gemini API Error:",
+          data.error?.message || response.status
         );
+
+        return res.status(502).json({
+          error:
+            data.error?.message ||
+            "Gemini AI सेवा से जवाब नहीं मिला।"
+        });
       }
 
-      res.json({
-        reply:
-          data.choices?.[0]?.message?.content ||
-          "माफ़ कीजिए, जवाब नहीं मिला।",
+      const reply = (
+        data.candidates?.[0]?.content?.parts || []
+      )
+        .map(part => part.text || "")
+        .join("")
+        .trim();
+
+      if (!reply) {
+        return res.status(502).json({
+          error: "Gemini ने खाली जवाब दिया। दोबारा कोशिश करें।"
+        });
+      }
+
+      return res.json({
+        reply,
         demo: false
       });
 
     } catch (error) {
-      console.error("AI Tutor Error:", error.message);
+      console.error(
+        "Gemini Tutor Error:",
+        error.message
+      );
 
-      res.status(502).json({
+      return res.status(502).json({
         error:
-          "AI सेवा से जवाब नहीं मिला। Server configuration जांचें।"
+          "AI सेवा से जवाब नहीं मिला। Render Server Logs जाँचें।"
       });
     }
   }
 );
 
-// --------------------
-// ADMIN STATS
-// --------------------
+// ============================================
+// ADMIN DASHBOARD
+// ============================================
 
+// Admin statistics
 app.get(
   "/api/admin/stats",
   auth,
   admin,
   (req, res) => {
+    const users = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM users
+      WHERE role = 'student'
+    `).get().total;
+
+    const courses = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM courses
+    `).get().total;
+
+    const completed = db.prepare(`
+      SELECT COUNT(*) AS total
+      FROM progress
+      WHERE completed = 1
+    `).get().total;
+
     res.json({
-      users: db.prepare(
-        "SELECT COUNT(*) n FROM users WHERE role='student'"
-      ).get().n,
-
-      courses: db.prepare(
-        "SELECT COUNT(*) n FROM courses"
-      ).get().n,
-
-      completed: db.prepare(
-        "SELECT COUNT(*) n FROM progress WHERE completed=1"
-      ).get().n
+      users,
+      courses,
+      completed
     });
   }
 );
 
-// --------------------
-// ADMIN COURSE MANAGEMENT
-// --------------------
-
+// All courses for Admin
 app.get(
   "/api/admin/courses",
   auth,
   admin,
   (req, res) => {
-    res.json(
-      db.prepare(
-        "SELECT * FROM courses ORDER BY id DESC"
-      ).all()
-    );
+    const courses = db.prepare(`
+      SELECT *
+      FROM courses
+      ORDER BY id DESC
+    `).all();
+
+    res.json(courses);
   }
 );
 
+// Add course
 app.post(
   "/api/admin/courses",
   auth,
@@ -842,107 +906,80 @@ app.post(
     const {
       title,
       description,
+      content,
       language,
       level,
-      category,
-      content,
-      published
+      category
     } = req.body || {};
 
-    if (!title || !description) {
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof description !== "string" ||
+      !description.trim()
+    ) {
       return res.status(400).json({
-        error: "शीर्षक और विवरण जरूरी हैं।"
+        error: "Course title और description जरूरी हैं।"
       });
     }
 
-    const info = db.prepare(`
+    const result = db.prepare(`
       INSERT INTO courses
-      (title, description, language, level, category, content, published)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      (title, description, content, language, level, category)
+      VALUES (?, ?, ?, ?, ?, ?)
     `).run(
-      title,
-      description,
-      language || "Hindi",
-      level || "Beginner",
-      category || "General",
-      content || "",
-      published === false ? 0 : 1
+      title.trim(),
+      description.trim(),
+      String(content || ""),
+      String(language || "Hindi"),
+      String(level || "Beginner"),
+      String(category || "General")
     );
 
-    res.json({
+    res.status(201).json({
       ok: true,
-      id: info.lastInsertRowid
+      id: result.lastInsertRowid
     });
   }
 );
 
-app.put(
-  "/api/admin/courses/:id",
-  auth,
-  admin,
-  (req, res) => {
-    const {
-      title,
-      description,
-      language,
-      level,
-      category,
-      content,
-      published
-    } = req.body || {};
-
-    if (!title || !description) {
-      return res.status(400).json({
-        error: "शीर्षक और विवरण जरूरी हैं।"
-      });
-    }
-
-    db.prepare(`
-      UPDATE courses
-      SET title = ?,
-          description = ?,
-          language = ?,
-          level = ?,
-          category = ?,
-          content = ?,
-          published = ?
-      WHERE id = ?
-    `).run(
-      title,
-      description,
-      language || "Hindi",
-      level || "Beginner",
-      category || "General",
-      content || "",
-      published ? 1 : 0,
-      req.params.id
-    );
-
-    res.json({ ok: true });
-  }
-);
-
+// Delete course
 app.delete(
   "/api/admin/courses/:id",
   auth,
   admin,
   (req, res) => {
-    db.prepare(
-      "DELETE FROM progress WHERE course_id = ?"
-    ).run(req.params.id);
+    const id = Number(req.params.id);
 
-    db.prepare(
-      "DELETE FROM courses WHERE id = ?"
-    ).run(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        error: "Invalid course ID"
+      });
+    }
+
+    const remove = db.transaction(() => {
+      db.prepare(
+        "DELETE FROM progress WHERE course_id = ?"
+      ).run(id);
+
+      return db.prepare(
+        "DELETE FROM courses WHERE id = ?"
+      ).run(id);
+    });
+
+    const result = remove();
+
+    if (!result.changes) {
+      return res.status(404).json({
+        error: "Course नहीं मिला।"
+      });
+    }
 
     res.json({ ok: true });
   }
 );
 
-// --------------------
-// ADMIN STUDENT LIST
-// --------------------
-
+// Registered users
 app.get(
   "/api/admin/users",
   auth,
@@ -952,16 +989,67 @@ app.get(
       SELECT id, name, email, role, created_at
       FROM users
       ORDER BY id DESC
-      LIMIT 200
     `).all();
 
     res.json(users);
   }
 );
 
-// --------------------
-// WEBSITE FILES
-// --------------------
+// ============================================
+// ADMIN ACCOUNT SETUP
+// ============================================
+
+async function setupAdmin() {
+  const email = String(
+    process.env.ADMIN_EMAIL || ""
+  ).trim().toLowerCase();
+
+  const password = process.env.ADMIN_PASSWORD;
+  const name = String(
+    process.env.ADMIN_NAME || "BP Admin"
+  ).trim();
+
+  if (!email || !password) {
+    console.log(
+      "ADMIN_EMAIL / ADMIN_PASSWORD not configured."
+    );
+    return;
+  }
+
+  if (password.length < 8 || password.length > 128) {
+    console.error(
+      "ADMIN_PASSWORD must be 8 to 128 characters."
+    );
+    return;
+  }
+
+  const existing = db.prepare(
+    "SELECT id FROM users WHERE email = ?"
+  ).get(email);
+
+  const hash = await bcrypt.hash(password, 12);
+
+  if (existing) {
+    db.prepare(`
+      UPDATE users
+      SET name = ?, password = ?, role = 'admin'
+      WHERE email = ?
+    `).run(name, hash, email);
+
+    console.log("Admin account updated.");
+  } else {
+    db.prepare(`
+      INSERT INTO users(name, email, password, role)
+      VALUES (?, ?, ?, 'admin')
+    `).run(name, email, hash);
+
+    console.log("Admin account created.");
+  }
+}
+
+// ============================================
+// STATIC WEBSITE FILES
+// ============================================
 
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
@@ -980,92 +1068,40 @@ app.get("/manifest.json", (req, res) => {
 });
 
 app.get("/sw.js", (req, res) => {
-  res.setHeader("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "sw.js"));
 });
-
-// --------------------
-// BP LOGO
-// --------------------
 
 app.get("/bp-logo.png", (req, res) => {
   res.sendFile(path.join(__dirname, "bp-logo.png"));
 });
 
-// --------------------
-// PWA APP ICONS
-// --------------------
-
 app.get("/bp-icon-192.png", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "bp-icon-192.png")
-  );
+  res.sendFile(path.join(__dirname, "bp-icon-192.png"));
 });
 
 app.get("/bp-icon-512.png", (req, res) => {
-  res.sendFile(
-    path.join(__dirname, "bp-icon-512.png")
-  );
+  res.sendFile(path.join(__dirname, "bp-icon-512.png"));
 });
 
-// --------------------
-// UNKNOWN API ROUTES
-// --------------------
-
-app.use("/api", (req, res) => {
-  res.status(404).json({
-    error: "API route not found"
-  });
-});
-
-// --------------------
-// START SERVER & ADMIN SETUP
-// --------------------
+// ============================================
+// START SERVER
+// ============================================
 
 async function startServer() {
   try {
-    const email = (
-      process.env.ADMIN_EMAIL || ""
-    ).trim().toLowerCase();
+    await setupAdmin();
 
-    const password = process.env.ADMIN_PASSWORD;
-    const name = process.env.ADMIN_NAME || "BP Admin";
-
-    if (email && password) {
-      const existing = db.prepare(
-        "SELECT id FROM users WHERE email = ?"
-      ).get(email);
-
-      const hash = await bcrypt.hash(password, 12);
-
-      if (existing) {
-        db.prepare(`
-          UPDATE users
-          SET role = 'admin', password = ?
-          WHERE email = ?
-        `).run(hash, email);
-
-      } else {
-        db.prepare(`
-          INSERT INTO users(name, email, password, role)
-          VALUES (?, ?, ?, 'admin')
-        `).run(name, email, hash);
-      }
-
-    } else {
-      console.warn(
-        "Admin credentials are not configured."
-      );
-    }
-
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(
         `BP AI Learning running on port ${PORT}`
       );
     });
 
   } catch (error) {
-    console.error("Server startup failed:", error);
+    console.error(
+      "Server startup error:",
+      error.message
+    );
     process.exit(1);
   }
 }
