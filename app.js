@@ -4,7 +4,7 @@
 // ============================================
 // BP AI LEARNING - COMPLETE APP.JS
 // Login + OTP + Courses + AI Tutor + Admin
-// + BP AI 3D Virtual Teachers
+// + BP AI 3D Virtual Teachers + Clean Voice
 // ============================================
 
 let token = localStorage.getItem("bp_token");
@@ -107,10 +107,12 @@ function syncAuth() {
       ? "Create a new student account"
       : "Already have an account? Login";
 
-  $("forgotPasswordBtn").classList.toggle(
-    "hidden",
-    loginRole === "admin" || authMode !== "login"
-  );
+  if ($("forgotPasswordBtn")) {
+    $("forgotPasswordBtn").classList.toggle(
+      "hidden",
+      loginRole === "admin" || authMode !== "login"
+    );
+  }
 
   setText("authMsg", "");
 }
@@ -388,6 +390,10 @@ if ($("logoutBtn")) {
     chatHistory = [];
     bpStudioHistory = [];
 
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+
     localStorage.removeItem("bp_token");
 
     if ($("authForm")) {
@@ -541,13 +547,16 @@ if ($("chatForm")) {
       addBubble("सोच रहा हूँ…", "bot");
 
     try {
+      const language =
+        $("lang") ? $("lang").value : "Hindi";
+
       const data = await api(
         "/api/ai/chat",
         {
           method: "POST",
           body: JSON.stringify({
             message,
-            language: $("lang").value,
+            language,
             history: chatHistory
           })
         }
@@ -563,6 +572,9 @@ if ($("chatForm")) {
       );
 
       chatHistory = chatHistory.slice(-8);
+
+      // Speak clean AI response in main tutor
+      speakBPTeacher(data.reply, language);
 
     } catch (error) {
       pending.textContent = error.message;
@@ -965,11 +977,12 @@ function createBPAvatar(canvasId, type) {
 }
 
 // Create avatars once
-
 createBPAvatar("girlAvatar", "girl");
 createBPAvatar("manAvatar", "man");
 
-// 3D Animation
+// ============================================
+// 3D ANIMATION
+// ============================================
 
 let bpAnimationStarted = false;
 
@@ -1000,14 +1013,15 @@ if (window.THREE) {
 }
 
 // Resize
-
 window.addEventListener("resize", () => {
   bpAvatarScenes.forEach(item => {
     item.resize();
   });
 });
 
-// Select Teacher
+// ============================================
+// SELECT TEACHER
+// ============================================
 
 function selectBPTeacher(type) {
   bpActiveTeacher = type;
@@ -1053,7 +1067,9 @@ if ($("manSelectBtn")) {
   };
 }
 
-// Studio Chat Bubble
+// ============================================
+// STUDIO CHAT BUBBLE
+// ============================================
 
 function addBPStudioBubble(message, type) {
   if (!$("bpStudioMessages")) {
@@ -1074,7 +1090,9 @@ function addBPStudioBubble(message, type) {
   return bubble;
 }
 
-// Studio AI Chat
+// ============================================
+// STUDIO AI CHAT
+// ============================================
 
 if ($("bpStudioChatForm")) {
   $("bpStudioChatForm").onsubmit =
@@ -1170,18 +1188,91 @@ if ($("bpStudioChatForm")) {
 }
 
 // ============================================
-// TEACHER VOICE
+// TEACHER VOICE - CLEAN TEXT + LANGUAGE
 // ============================================
 
-function speakBPTeacher(message, language) {
+function cleanSpeechText(message, language = "Hindi") {
+  let text = String(message || "");
+
+  // Remove code blocks
+  text = text.replace(/```[\s\S]*?```/g, " ");
+
+  // Remove inline code but keep its text
+  text = text.replace(/`([^`]*)`/g, "$1");
+
+  // Remove URLs
+  text = text.replace(/https?:\/\/\S+/gi, " ");
+
+  // Remove HTML tags
+  text = text.replace(/<[^>]*>/g, " ");
+
+  // Keep visible text from Markdown links
+  text = text.replace(
+    /\[([^\]]+)\]\([^)]+\)/g,
+    "$1"
+  );
+
+  // Remove Markdown headings
+  text = text.replace(/^\s*#{1,6}\s*/gm, "");
+
+  // Remove bullet markers
+  text = text.replace(/^\s*[-*+]\s+/gm, "");
+
+  // Remove numbered list markers
+  text = text.replace(/^\s*\d+[.)]\s+/gm, "");
+
+  // Remove Markdown formatting characters
+  text = text.replace(/[*_~`#>|]/g, " ");
+
+  // Remove emojis and decorative symbols
+  text = text.replace(
+    /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,
+    " "
+  );
+
+  // Allowed language scripts
+  const scripts = {
+    Hindi: "\\u0900-\\u097F",
+    English: "A-Za-z",
+    Gondi: "\\u0900-\\u097F",
+    Telugu: "\\u0C00-\\u0C7F",
+    Marathi: "\\u0900-\\u097F",
+    Odia: "\\u0B00-\\u0B7F",
+    Sanskrit: "\\u0900-\\u097F",
+    Russian: "\\u0400-\\u04FF",
+    Chinese: "\\u3400-\\u4DBF\\u4E00-\\u9FFF"
+  };
+
+  const range =
+    scripts[language] || scripts.Hindi;
+
+  // Keep selected script, combining marks,
+  // punctuation, numbers and spaces
+  const unwanted = new RegExp(
+    `[^${range}\\p{M}\\p{P}\\p{N}\\s]`,
+    "gu"
+  );
+
+  text = text.replace(unwanted, " ");
+
+  // Remove repeated spaces
+  text = text.replace(/\s+/g, " ").trim();
+
+  return text;
+}
+
+function speakBPTeacher(message, language = "Hindi") {
   if (!("speechSynthesis" in window)) {
+    console.warn("Speech Synthesis not supported.");
     return;
   }
 
   window.speechSynthesis.cancel();
 
-  const speech =
-    new SpeechSynthesisUtterance(message);
+  const cleanText =
+    cleanSpeechText(message, language);
+
+  if (!cleanText) return;
 
   const voiceLanguages = {
     Hindi: "hi-IN",
@@ -1195,15 +1286,34 @@ function speakBPTeacher(message, language) {
     Chinese: "zh-CN"
   };
 
+  const speech =
+    new SpeechSynthesisUtterance(cleanText);
+
   speech.lang =
     voiceLanguages[language] || "hi-IN";
 
-  speech.rate = 0.95;
+  // Clear and slightly slower speech
+  speech.rate = 0.88;
+  speech.volume = 1;
 
+  // Pitch difference for selected teacher
   speech.pitch =
     bpActiveTeacher === "girl"
       ? 1.15
       : 0.85;
+
+  const voices =
+    window.speechSynthesis.getVoices();
+
+  const matchingVoice = voices.find(
+    voice =>
+      voice.lang.toLowerCase() ===
+      speech.lang.toLowerCase()
+  );
+
+  if (matchingVoice) {
+    speech.voice = matchingVoice;
+  }
 
   window.speechSynthesis.speak(speech);
 }
@@ -1227,10 +1337,23 @@ if ($("bpStudioMic")) {
 
     bpRecognition = new Recognition();
 
+    const selectedLanguage =
+      $("bpStudioLang").value;
+
+    const recognitionLanguages = {
+      Hindi: "hi-IN",
+      English: "en-IN",
+      Gondi: "hi-IN",
+      Telugu: "te-IN",
+      Marathi: "mr-IN",
+      Odia: "or-IN",
+      Sanskrit: "hi-IN",
+      Russian: "ru-RU",
+      Chinese: "zh-CN"
+    };
+
     bpRecognition.lang =
-      $("bpStudioLang").value === "English"
-        ? "en-IN"
-        : "hi-IN";
+      recognitionLanguages[selectedLanguage] || "hi-IN";
 
     bpRecognition.interimResults = false;
 
@@ -1249,7 +1372,9 @@ if ($("bpStudioMic")) {
   };
 }
 
-// Stop Voice
+// ============================================
+// STOP VOICE
+// ============================================
 
 if ($("bpStudioStop")) {
   $("bpStudioStop").onclick = () => {
