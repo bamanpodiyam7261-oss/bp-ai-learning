@@ -137,7 +137,45 @@
     <button id="switchAuth" class="textbtn">
       Create a new student account
     </button>
+
+    <button id="forgotPasswordBtn" class="textbtn">
+      Forgot Password?
+    </button>
+
+    <div id="forgotBox" class="hidden">
+      <h3>Reset Password</h3>
+      <p>अपने Registered Email पर OTP प्राप्त करें।</p>
+
+      <form id="forgotForm">
+        <input id="forgotEmail" type="email"
+          placeholder="Registered Email" required>
+
+        <button id="sendOtpBtn" class="primary">
+          Send OTP
+        </button>
+      </form>
+
+      <form id="resetForm" class="hidden">
+        <input id="resetOtp" type="text"
+          inputmode="numeric" maxlength="6"
+          placeholder="6 Digit OTP" required>
+
+        <input id="newPassword" type="password"
+          minlength="8" placeholder="New Password" required>
+
+        <button class="primary">
+          Reset Password
+        </button>
+      </form>
+
+      <button id="backToLogin" class="textbtn">
+        Back to Login
+      </button>
+      <p id="forgotMsg"></p>
+    </div>
+
     <p id="authMsg"></p>
+
   </div>
 </div>
 
