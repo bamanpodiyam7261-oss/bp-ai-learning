@@ -1,1 +1,26 @@
-{"name":"BP AI Learning","short_name":"BP Learning","start_url":"/","display":"standalone","background_color":"#f7f8fc","theme_color":"#10172a","description":"Free learning with BP AI Tutor","icons":[]}
+
+{
+  "name": "BP AI Learning",
+  "short_name": "BP Learning",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f8fc",
+  "theme_color": "#10172a",
+  "description": "Free learning with BP AI Tutor",
+  "icons": [
+    {
+      "src": "/bp-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/bp-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
