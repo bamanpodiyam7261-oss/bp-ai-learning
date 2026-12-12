@@ -152,3 +152,71 @@ header #logoutBtn {
     height: 58px !important;
   }
 }
+
+/* BP AI Learning - Premium 3D Input Boxes */
+
+#search,
+#cTitle,
+#cDesc,
+#cContent,
+#lang {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  margin: 8px 0;
+  border: 1px solid #ded8ff;
+  border-radius: 16px;
+  outline: none;
+  background: linear-gradient(145deg, #ffffff, #eeebff);
+  color: #17213b;
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow:
+    7px 7px 15px rgba(45, 35, 100, 0.15),
+    -6px -6px 14px rgba(255, 255, 255, 0.95),
+    inset 1px 1px 3px rgba(255, 255, 255, 0.9);
+  transition: all 0.3s ease;
+}
+
+/* Placeholder design */
+#search::placeholder,
+#cTitle::placeholder,
+#cDesc::placeholder,
+#cContent::placeholder {
+  color: #89869e;
+  font-weight: 500;
+}
+
+/* 3D Focus Glow */
+#search:focus,
+#cTitle:focus,
+#cDesc:focus,
+#cContent:focus,
+#lang:focus {
+  border-color: #8b63ff;
+  background: linear-gradient(145deg, #ffffff, #f0ebff);
+  box-shadow:
+    0 0 0 4px rgba(130, 85, 255, 0.13),
+    9px 10px 20px rgba(65, 40, 140, 0.20),
+    inset 2px 2px 5px rgba(255, 255, 255, 0.9);
+  transform: translateY(-3px);
+}
+
+/* Dropdown */
+#lang {
+  max-width: 220px;
+  cursor: pointer;
+}
+
+/* Mobile friendly */
+@media (max-width: 760px) {
+  #search,
+  #cTitle,
+  #cDesc,
+  #cContent,
+  #lang {
+    font-size: 16px;
+    padding: 15px;
+    border-radius: 15px;
+  }
+}
