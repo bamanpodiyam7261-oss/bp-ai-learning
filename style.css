@@ -101,3 +101,54 @@
     margin: 8px 0;
   }
 }
+
+/* BP Logo Center Alignment Fix */
+
+header {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-height: 82px;
+  padding: 10px !important;
+}
+
+header .brand {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 12px;
+  width: auto;
+  margin: 0 auto;
+}
+
+header .brand img.bp-3d-logo {
+  display: block !important;
+  width: 64px !important;
+  height: 64px !important;
+  max-width: 64px !important;
+  object-fit: cover !important;
+  border-radius: 14px;
+  flex-shrink: 0;
+}
+
+header .brand span {
+  text-align: left;
+}
+
+header #logoutBtn {
+  position: absolute;
+  right: 12px;
+}
+
+@media (max-width: 760px) {
+  header {
+    min-height: 76px;
+    padding: 8px !important;
+  }
+
+  header .brand img.bp-3d-logo {
+    width: 58px !important;
+    height: 58px !important;
+  }
+}
