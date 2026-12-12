@@ -48,6 +48,12 @@
 <main id="appMain" class="hidden">
 
   <section id="studentDashboard" class="section hidden">
+    <nav class="bp-main-nav" aria-label="Learning sections">
+      <a href="#bpVirtualClass">Virtual Classroom</a>
+      <a href="#bpScriptEditor">AI Script Editor</a>
+      <a href="#bp3dStudio">AI Speaking Studio</a>
+      <a href="#courses">Courses</a>
+    </nav>
 
     <div class="hero">
       <div>
@@ -103,101 +109,131 @@
       </div>
     </section>
 
-    <!-- BP AI 3D STUDIO - PREMIUM VIRTUAL CLASSROOM -->
+    <!-- FUTURE-STYLE VIRTUAL CLASSROOM -->
+    <section id="bpVirtualClass" class="bp-feature-section">
+      <div class="bp-feature-heading">
+        <span class="eyebrow">FUTURE ACADEMY</span>
+        <h2>Virtual Classroom</h2>
+        <p>AI Teacher के साथ एक आधुनिक डिजिटल क्लासरूम में सीखें।</p>
+      </div>
+      <div class="bp-classroom-grid">
+        <aside class="bp-classroom-model">
+          <div class="bp-model-top"><span>3D LEARNING MODEL</span><span class="bp-live-dot">● DEMO</span></div>
+          <div class="bp-dna-art" aria-hidden="true">🧬</div>
+          <h3>Explore • Visualize • Learn</h3>
+          <p>विज्ञान, टेक्नोलॉजी और अन्य विषयों के 3D मॉडल यहाँ दिखाए जा सकते हैं।</p>
+          <div class="bp-model-tags"><span>Biology</span><span>Science</span><span>Technology</span></div>
+        </aside>
+        <div class="bp-classroom-main">
+          <div class="bp-classroom-toolbar"><span><i></i> AI CLASS SESSION</span><span>BP AI Learning</span></div>
+          <div class="bp-classroom-teacher">
+            <div class="bp-teacher-portrait">👩🏻‍🏫</div>
+            <div><span class="bp-live-label">AI TEACHER</span><h3>Welcome to your classroom</h3><p>अपना विषय चुनें और AI Tutor से सवाल पूछें।</p></div>
+          </div>
+          <div class="bp-classroom-stats"><div><b>24/7</b><small>Learning access</small></div><div><b>9</b><small>Languages</small></div><div><b>AI</b><small>Study support</small></div></div>
+          <p class="bp-demo-note">नोट: यह क्लासरूम इंटरफेस है; वास्तविक लाइव वीडियो मीटिंग के लिए अलग वीडियो सेवा/API जोड़नी होगी।</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI SCRIPT EDITOR -->
+    <section id="bpScriptEditor" class="bp-feature-section">
+      <div class="bp-feature-heading">
+        <span class="eyebrow">CREATE WITH AI</span>
+        <h2>AI Script Editor</h2>
+        <p>अपने नोट्स, भाषण, कहानी या पढ़ाई के स्क्रिप्ट लिखें।</p>
+      </div>
+      <div class="bp-script-layout">
+        <aside class="bp-script-sidebar"><div class="bp-script-brand">✦ <b>BP Script Studio</b></div><button type="button" class="selected">▤ &nbsp; My Script</button><button type="button" disabled>＋ &nbsp; New project</button><div class="bp-script-tip"><b>Writing tip</b><p>छोटे वाक्य लिखें और अपने विचारों को अलग-अलग पैराग्राफ में रखें।</p></div></aside>
+        <div class="bp-script-workspace"><div class="bp-script-toolbar"><span>Document editor</span><span class="bp-save-state">● Local draft</span></div>
+          <label class="bp-script-label" for="bpScriptTitle">Script title</label><input id="bpScriptTitle" class="bp-script-title" value="My Learning Notes" maxlength="100">
+          <label class="bp-script-label" for="bpScriptText">Your script</label><textarea id="bpScriptText" rows="9" placeholder="यहाँ अपना स्क्रिप्ट या नोट्स लिखना शुरू करें..."></textarea>
+          <div class="bp-script-actions"><button type="button" class="bp-script-copy" id="bpScriptCopy">Copy text</button><button type="button" class="bp-script-clear" id="bpScriptClear">Clear</button><span id="bpScriptMessage" aria-live="polite"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BP AI 3D STUDIO -->
+
     <section id="bp3dStudio" class="section">
       <div class="bp-studio-shell">
-        <div class="bp-studio-topbar">
-          <div class="bp-studio-heading">
-            <span class="eyebrow">BP AI • LIVE LEARNING ENVIRONMENT</span>
-            <h2>Virtual Teacher Studio</h2>
-            <p>अपने AI Teacher से आमने-सामने सीखें, बोलें और अभ्यास करें।</p>
-          </div>
-          <div class="bp-studio-live"><span></span> STUDIO READY</div>
+
+        <div class="bp-studio-heading">
+          <span class="eyebrow">BP AI VIRTUAL CLASSROOM</span>
+          <h2>BP AI 3D Studio</h2>
+          <p>अपने AI Teachers से बात करें और नई भाषाएँ सीखें।</p>
         </div>
 
         <div class="bp-studio-stage">
-          <div class="bp-studio-stage-glow"></div>
-          <div class="bp-studio-stage-label"><span>✦</span> YOUR AI CLASSROOM</div>
 
-          <div class="bp-teacher bp-teacher-girl">
-            <div class="bp-avatar-frame">
-              <div class="bp-avatar-halo"></div>
-              <canvas id="girlAvatar" class="bp-avatar-canvas"></canvas>
-              <span class="bp-avatar-tag">AI TEACHER 01</span>
-            </div>
+          <div class="bp-teacher">
+            <canvas id="girlAvatar" class="bp-avatar-canvas"></canvas>
             <h3>AI Girl Teacher</h3>
-            <small>Friendly learning companion</small>
-            <div id="girlStatus" class="bp-teacher-status">Ready to teach</div>
+            <small>Female Language Teacher</small>
+            <div id="girlStatus">Ready to teach</div>
           </div>
 
-          <div class="bp-stage-divider"><span>OR</span></div>
-
-          <div class="bp-teacher bp-teacher-man">
-            <div class="bp-avatar-frame">
-              <div class="bp-avatar-halo"></div>
-              <canvas id="manAvatar" class="bp-avatar-canvas"></canvas>
-              <span class="bp-avatar-tag">AI TEACHER 02</span>
-            </div>
+          <div class="bp-teacher">
+            <canvas id="manAvatar" class="bp-avatar-canvas"></canvas>
             <h3>AI Man Teacher</h3>
-            <small>Patient learning companion</small>
-            <div id="manStatus" class="bp-teacher-status">Ready to teach</div>
-          </div>
-        </div>
-
-        <div class="bp-studio-controls bp-teacher-picker">
-          <button type="button" id="girlSelectBtn" class="active">✦ Choose Girl Teacher</button>
-          <button type="button" id="manSelectBtn">✦ Choose Man Teacher</button>
-        </div>
-
-        <div class="bp-studio-workspace">
-          <div class="bp-studio-chat">
-            <div class="bp-chat-title">
-              <div class="bp-chat-icon">✧</div>
-              <div><b>Talk to your teacher</b><small>Ask questions or practise a language</small></div>
-              <span class="bp-chat-online"><i></i> Online</span>
-            </div>
-
-            <label for="bpStudioLang">CHOOSE LEARNING LANGUAGE</label>
-            <select id="bpStudioLang">
-              <option value="Hindi">Hindi</option>
-              <option value="English">English</option>
-              <option value="Gondi">Gondi</option>
-              <option value="Telugu">Telugu</option>
-              <option value="Marathi">Marathi</option>
-              <option value="Odia">Odia</option>
-              <option value="Sanskrit">Sanskrit</option>
-              <option value="Russian">Russian</option>
-              <option value="Chinese">Chinese</option>
-            </select>
-
-            <div id="bpStudioMessages" class="messages">
-              <div class="bubble bot">
-                नमस्ते! मैं आपकी AI Teacher हूँ।
-                आज क्या सीखना चाहते हैं?
-              </div>
-            </div>
-
-            <form id="bpStudioChatForm">
-              <input id="bpStudioInput" type="text" maxlength="4000"
-                placeholder="अपना सवाल लिखें..." required>
-              <button type="submit">Send <span>➜</span></button>
-            </form>
-
-            <div class="bp-studio-controls bp-voice-controls">
-              <button type="button" id="bpStudioMic">🎤 Speak</button>
-              <button type="button" id="bpStudioStop">Ⅱ Stop Voice</button>
-            </div>
-            <p class="bp-studio-note">SECURE LEARNING SPACE · POWERED BY BP AI LEARNING</p>
+            <small>Male Language Teacher</small>
+            <div id="manStatus">Ready to teach</div>
           </div>
 
-          <aside class="bp-studio-side">
-            <div class="bp-side-mark">✦</div>
-            <h3>Your personal AI classroom</h3>
-            <p>सीखने की गति आपकी। सवाल पूछें, जवाब सुनें और नई भाषा का अभ्यास करें।</p>
-            <div class="bp-side-feature"><span>01</span><div><b>Voice learning</b><small>बोलकर सवाल पूछें</small></div></div>
-            <div class="bp-side-feature"><span>02</span><div><b>Multiple languages</b><small>अपनी पसंद की भाषा चुनें</small></div></div>
-            <div class="bp-side-feature"><span>03</span><div><b>Personal guidance</b><small>AI Teacher से अभ्यास करें</small></div></div>
-          </aside>
+        </div>
+
+        <div class="bp-studio-controls">
+          <button type="button" id="girlSelectBtn" class="active">
+            Talk to AI Girl
+          </button>
+
+          <button type="button" id="manSelectBtn">
+            Talk to AI Man
+          </button>
+        </div>
+
+        <div class="bp-studio-chat">
+
+          <label for="bpStudioLang">Learning Language</label>
+
+          <select id="bpStudioLang">
+            <option value="Hindi">Hindi</option>
+            <option value="English">English</option>
+            <option value="Gondi">Gondi</option>
+            <option value="Telugu">Telugu</option>
+            <option value="Marathi">Marathi</option>
+            <option value="Odia">Odia</option>
+            <option value="Sanskrit">Sanskrit</option>
+            <option value="Russian">Russian</option>
+            <option value="Chinese">Chinese</option>
+          </select>
+
+          <div id="bpStudioMessages" class="messages">
+            <div class="bubble bot">
+              नमस्ते! मैं आपकी AI Teacher हूँ।
+              आज क्या सीखना चाहते हैं?
+            </div>
+          </div>
+
+          <form id="bpStudioChatForm">
+            <input
+              id="bpStudioInput"
+              type="text"
+              maxlength="4000"
+              placeholder="अपना सवाल लिखें..."
+              required>
+            <button type="submit">Send</button>
+          </form>
+
+          <div class="bp-studio-controls">
+            <button type="button" id="bpStudioMic">🎤 Speak</button>
+            <button type="button" id="bpStudioStop">🔇 Stop Voice</button>
+          </div>
+
+          <p class="bp-studio-note">
+            Powered by BP AI Learning
+          </p>
+
         </div>
       </div>
     </section>
@@ -319,6 +355,19 @@
   <small>© 2026 BP AI Learning</small>
 </footer>
 
+<script>
+(() => {
+  const text = document.getElementById('bpScriptText');
+  const msg = document.getElementById('bpScriptMessage');
+  const copy = document.getElementById('bpScriptCopy');
+  const clear = document.getElementById('bpScriptClear');
+  if (copy && text) copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text.value); if(msg) msg.textContent='Copied!'; }
+    catch(e) { text.select(); if(msg) msg.textContent='Text select करके Copy करें।'; }
+  });
+  if (clear && text) clear.addEventListener('click', () => { text.value=''; if(msg) msg.textContent='Editor cleared'; });
+})();
+</script>
 <script src="/app.js"></script>
 
 </body>
