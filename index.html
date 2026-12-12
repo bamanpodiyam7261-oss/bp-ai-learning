@@ -7,9 +7,14 @@
   <meta name="theme-color" content="#10172a">
   <meta name="description" content="BP AI Learning - Learn, Practice and Grow">
   <title>BP AI Learning</title>
+
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/style.css">
+
+  <!-- Three.js for 3D Studio -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
+
 <body>
 
 <header>
@@ -43,6 +48,7 @@
 <main id="appMain" class="hidden">
 
   <section id="studentDashboard" class="section hidden">
+
     <div class="hero">
       <div>
         <span class="eyebrow">YOUR PERSONAL LEARNING SPACE</span>
@@ -53,6 +59,8 @@
       </div>
     </div>
 
+    <!-- COURSES -->
+
     <section class="section" id="courses">
       <h2>Explore Courses</h2>
       <input id="search" placeholder="Search courses...">
@@ -61,8 +69,11 @@
       </div>
     </section>
 
+    <!-- AI TUTOR -->
+
     <section id="tutor" class="section">
       <h2>BP AI Tutor</h2>
+
       <label>जवाब की भाषा
         <select id="lang">
           <option>Hindi</option>
@@ -83,6 +94,7 @@
             नमस्ते! मैं आपका BP AI Tutor हूँ।
           </div>
         </div>
+
         <form id="chatForm">
           <input id="chatInput" maxlength="4000"
             placeholder="अपना सवाल लिखें..." required>
@@ -90,9 +102,98 @@
         </form>
       </div>
     </section>
+
+    <!-- BP AI 3D STUDIO -->
+
+    <section id="bp3dStudio" class="section">
+      <div class="bp-studio-shell">
+
+        <div class="bp-studio-heading">
+          <span class="eyebrow">BP AI VIRTUAL CLASSROOM</span>
+          <h2>BP AI 3D Studio</h2>
+          <p>अपने AI Teachers से बात करें और नई भाषाएँ सीखें।</p>
+        </div>
+
+        <div class="bp-studio-stage">
+
+          <div class="bp-teacher">
+            <canvas id="girlAvatar" class="bp-avatar-canvas"></canvas>
+            <h3>AI Girl Teacher</h3>
+            <small>Female Language Teacher</small>
+            <div id="girlStatus">Ready to teach</div>
+          </div>
+
+          <div class="bp-teacher">
+            <canvas id="manAvatar" class="bp-avatar-canvas"></canvas>
+            <h3>AI Man Teacher</h3>
+            <small>Male Language Teacher</small>
+            <div id="manStatus">Ready to teach</div>
+          </div>
+
+        </div>
+
+        <div class="bp-studio-controls">
+          <button type="button" id="girlSelectBtn" class="active">
+            Talk to AI Girl
+          </button>
+
+          <button type="button" id="manSelectBtn">
+            Talk to AI Man
+          </button>
+        </div>
+
+        <div class="bp-studio-chat">
+
+          <label for="bpStudioLang">Learning Language</label>
+
+          <select id="bpStudioLang">
+            <option value="Hindi">Hindi</option>
+            <option value="English">English</option>
+            <option value="Gondi">Gondi</option>
+            <option value="Telugu">Telugu</option>
+            <option value="Marathi">Marathi</option>
+            <option value="Odia">Odia</option>
+            <option value="Sanskrit">Sanskrit</option>
+            <option value="Russian">Russian</option>
+            <option value="Chinese">Chinese</option>
+          </select>
+
+          <div id="bpStudioMessages" class="messages">
+            <div class="bubble bot">
+              नमस्ते! मैं आपकी AI Teacher हूँ।
+              आज क्या सीखना चाहते हैं?
+            </div>
+          </div>
+
+          <form id="bpStudioChatForm">
+            <input
+              id="bpStudioInput"
+              type="text"
+              maxlength="4000"
+              placeholder="अपना सवाल लिखें..."
+              required>
+            <button type="submit">Send</button>
+          </form>
+
+          <div class="bp-studio-controls">
+            <button type="button" id="bpStudioMic">🎤 Speak</button>
+            <button type="button" id="bpStudioStop">🔇 Stop Voice</button>
+          </div>
+
+          <p class="bp-studio-note">
+            Powered by BP AI Learning
+          </p>
+
+        </div>
+      </div>
+    </section>
+
   </section>
 
+  <!-- ADMIN DASHBOARD -->
+
   <section id="admin" class="section admin hidden">
+
     <span class="eyebrow">CONTROL CENTER</span>
     <h2>Admin Dashboard</h2>
 
@@ -113,12 +214,16 @@
 
     <h3>Registered Students</h3>
     <div id="adminUsers"></div>
+
   </section>
 
 </main>
 
+<!-- LOGIN AND REGISTRATION MODAL -->
+
 <div id="modal" class="modal hidden">
   <div class="modal-card">
+
     <button id="closeModal" class="close">×</button>
 
     <h2 id="modalTitle">Welcome</h2>
@@ -126,11 +231,14 @@
 
     <form id="authForm">
       <input id="authName" placeholder="Your name" class="hidden">
+
       <input id="authEmail" type="email"
         placeholder="Email address" required>
+
       <input id="authPassword" type="password"
         placeholder="Password (minimum 8 characters)"
         minlength="8" required>
+
       <button id="authSubmit" class="primary">Login</button>
     </form>
 
@@ -142,36 +250,49 @@
       Forgot Password?
     </button>
 
+    <!-- PASSWORD RESET -->
+
     <div id="forgotBox" class="hidden">
+
       <h3>Reset Password</h3>
       <p>अपने Registered Email पर OTP प्राप्त करें।</p>
 
       <form id="forgotForm">
+
         <input id="forgotEmail" type="email"
           placeholder="Registered Email" required>
 
         <button id="sendOtpBtn" class="primary">
           Send OTP
         </button>
+
       </form>
 
       <form id="resetForm" class="hidden">
+
         <input id="resetOtp" type="text"
-          inputmode="numeric" maxlength="6"
-          placeholder="6 Digit OTP" required>
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="6 Digit OTP"
+          required>
 
         <input id="newPassword" type="password"
-          minlength="8" placeholder="New Password" required>
+          minlength="8"
+          placeholder="New Password"
+          required>
 
-        <button class="primary">
+        <button class="primary" type="submit">
           Reset Password
         </button>
+
       </form>
 
       <button id="backToLogin" class="textbtn">
         Back to Login
       </button>
+
       <p id="forgotMsg"></p>
+
     </div>
 
     <p id="authMsg"></p>
@@ -185,5 +306,6 @@
 </footer>
 
 <script src="/app.js"></script>
+
 </body>
 </html>
