@@ -1,4 +1,3 @@
-
 "use strict";
 
 // ============================================
@@ -468,7 +467,6 @@ async function loadCourses() {
     setText("courseGrid", error.message);
   }
 }
-
 function renderCourses(list) {
   if (!$("courseGrid")) return;
 
@@ -1186,51 +1184,28 @@ if ($("bpStudioChatForm")) {
       }
     };
 }
-
 // ============================================
-// TEACHER VOICE - CLEAN TEXT + LANGUAGE
+// TEACHER VOICE - STRICT LANGUAGE CLEANING
 // ============================================
 
 function cleanSpeechText(message, language = "Hindi") {
   let text = String(message || "");
 
-  // Remove code blocks
+  // Remove code blocks, URLs and HTML
   text = text.replace(/```[\s\S]*?```/g, " ");
-
-  // Remove inline code but keep its text
-  text = text.replace(/`([^`]*)`/g, "$1");
-
-  // Remove URLs
+  text = text.replace(/`[^`]*`/g, " ");
   text = text.replace(/https?:\/\/\S+/gi, " ");
-
-  // Remove HTML tags
   text = text.replace(/<[^>]*>/g, " ");
 
   // Keep visible text from Markdown links
-  text = text.replace(
-    /\[([^\]]+)\]\([^)]+\)/g,
-    "$1"
-  );
+  text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
 
-  // Remove Markdown headings
+  // Remove Markdown headings and list markers
   text = text.replace(/^\s*#{1,6}\s*/gm, "");
-
-  // Remove bullet markers
   text = text.replace(/^\s*[-*+]\s+/gm, "");
-
-  // Remove numbered list markers
   text = text.replace(/^\s*\d+[.)]\s+/gm, "");
 
-  // Remove Markdown formatting characters
-  text = text.replace(/[*_~`#>|]/g, " ");
-
-  // Remove emojis and decorative symbols
-  text = text.replace(
-    /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,
-    " "
-  );
-
-  // Allowed language scripts
+  // Allowed scripts for each language
   const scripts = {
     Hindi: "\\u0900-\\u097F",
     English: "A-Za-z",
@@ -1243,19 +1218,16 @@ function cleanSpeechText(message, language = "Hindi") {
     Chinese: "\\u3400-\\u4DBF\\u4E00-\\u9FFF"
   };
 
-  const range =
-    scripts[language] || scripts.Hindi;
+  const range = scripts[language] || scripts.Hindi;
 
-  // Keep selected script, combining marks,
-  // punctuation, numbers and spaces
+  // Keep only selected language letters and combining marks.
+  // Remove punctuation, numbers, emojis and other scripts.
   const unwanted = new RegExp(
-    `[^${range}\\p{M}\\p{P}\\p{N}\\s]`,
+    `[^${range}\\p{M}\\s]`,
     "gu"
   );
 
   text = text.replace(unwanted, " ");
-
-  // Remove repeated spaces
   text = text.replace(/\s+/g, " ").trim();
 
   return text;
@@ -1269,8 +1241,7 @@ function speakBPTeacher(message, language = "Hindi") {
 
   window.speechSynthesis.cancel();
 
-  const cleanText =
-    cleanSpeechText(message, language);
+  const cleanText = cleanSpeechText(message, language);
 
   if (!cleanText) return;
 
@@ -1286,33 +1257,22 @@ function speakBPTeacher(message, language = "Hindi") {
     Chinese: "zh-CN"
   };
 
-  const speech =
-    new SpeechSynthesisUtterance(cleanText);
+  const speech = new SpeechSynthesisUtterance(cleanText);
 
-  speech.lang =
-    voiceLanguages[language] || "hi-IN";
-
-  // Clear and slightly slower speech
-  speech.rate = 0.88;
+  speech.lang = voiceLanguages[language] || "hi-IN";
+  speech.rate = 0.85;
   speech.volume = 1;
+  speech.pitch = bpActiveTeacher === "girl" ? 1.15 : 0.85;
 
-  // Pitch difference for selected teacher
-  speech.pitch =
-    bpActiveTeacher === "girl"
-      ? 1.15
-      : 0.85;
+  const voices = window.speechSynthesis.getVoices();
 
-  const voices =
-    window.speechSynthesis.getVoices();
-
-  const matchingVoice = voices.find(
+  const selectedVoice = voices.find(
     voice =>
-      voice.lang.toLowerCase() ===
-      speech.lang.toLowerCase()
+      voice.lang.toLowerCase() === speech.lang.toLowerCase()
   );
 
-  if (matchingVoice) {
-    speech.voice = matchingVoice;
+  if (selectedVoice) {
+    speech.voice = selectedVoice;
   }
 
   window.speechSynthesis.speak(speech);
