@@ -130,6 +130,96 @@ $("authForm").onsubmit = async e => {
   }
 };
 
+
+// ---------------- FORGOT PASSWORD OTP ----------------
+
+let otpSent = false;
+
+$("forgotPasswordBtn").onclick = () => {
+  if (loginRole === "admin") return;
+
+  $("authForm").classList.add("hidden");
+  $("switchAuth").classList.add("hidden");
+  $("forgotPasswordBtn").classList.add("hidden");
+  $("forgotBox").classList.remove("hidden");
+
+  $("forgotEmail").value = $("authEmail").value;
+  $("forgotMsg").textContent = "";
+  $("resetForm").classList.add("hidden");
+  otpSent = false;
+};
+
+$("backToLogin").onclick = () => {
+  $("forgotBox").classList.add("hidden");
+  $("authForm").classList.remove("hidden");
+  $("switchAuth").classList.remove("hidden");
+  $("forgotPasswordBtn").classList.remove("hidden");
+  $("forgotForm").reset();
+  $("resetForm").reset();
+  otpSent = false;
+};
+
+$("forgotForm").onsubmit = async e => {
+  e.preventDefault();
+
+  try {
+    $("sendOtpBtn").disabled = true;
+    $("forgotMsg").textContent = "OTP भेजा जा रहा है...";
+
+    const d = await api("/api/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({
+        email: $("forgotEmail").value.trim()
+      })
+    });
+
+    otpSent = true;
+    $("resetForm").classList.remove("hidden");
+    $("forgotMsg").textContent =
+      d.message || "यदि Email Registered है तो OTP भेज दिया गया है।";
+
+  } catch (err) {
+    $("forgotMsg").textContent = err.message;
+  } finally {
+    $("sendOtpBtn").disabled = false;
+  }
+};
+
+$("resetForm").onsubmit = async e => {
+  e.preventDefault();
+
+  try {
+    const d = await api("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({
+        email: $("forgotEmail").value.trim(),
+        otp: $("resetOtp").value.trim(),
+        newPassword: $("newPassword").value
+      })
+    });
+
+    $("forgotMsg").textContent =
+      d.message || "Password सफलतापूर्वक बदल गया।";
+
+    $("resetForm").reset();
+
+    setTimeout(() => {
+  const email = $("forgotEmail").value;
+
+  $("backToLogin").click();
+
+  $("authEmail").value = email;
+
+  $("authMsg").textContent =
+    "Password बदल गया। अब नए Password से Login करें।";
+}, 1200);
+
+
+  } catch (err) {
+    $("forgotMsg").textContent = err.message;
+  }
+};
+
 // ---------------- DASHBOARD ----------------
 
 function updateAuth() {
