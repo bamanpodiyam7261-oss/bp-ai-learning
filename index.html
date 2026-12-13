@@ -48,7 +48,7 @@
 <main id="appMain" class="hidden">
 
   <section id="studentDashboard" class="section hidden">
-    <nav class="bp-main-nav" aria-label="Learning sections" role="navigation">
+    <nav class="bp-main-nav" aria-label="Learning sections">
       <a href="#bpVirtualClass">Virtual Classroom</a>
       <a href="#bpScriptEditor">AI Script Editor</a>
       <a href="#bp3dStudio">AI Speaking Studio</a>
@@ -167,14 +167,14 @@
         <div class="bp-studio-stage">
 
           <div class="bp-teacher">
-            <canvas id="girlAvatar" class="bp-avatar-canvas"></canvas>
+            <div class="bp-avatar-frame"><canvas id="girlAvatar" class="bp-avatar-canvas" aria-hidden="true"></canvas><img class="bp-real-avatar" src="/ai-girl-teacher.jpg" alt="Realistic AI Girl Teacher"></div>
             <h3>AI Girl Teacher</h3>
             <small>Female Language Teacher</small>
             <div id="girlStatus">Ready to teach</div>
           </div>
 
           <div class="bp-teacher">
-            <canvas id="manAvatar" class="bp-avatar-canvas"></canvas>
+            <div class="bp-avatar-frame"><canvas id="manAvatar" class="bp-avatar-canvas" aria-hidden="true"></canvas><img class="bp-real-avatar" src="/ai-man-teacher.jpg" alt="Realistic AI Man Teacher"></div>
             <h3>AI Man Teacher</h3>
             <small>Male Language Teacher</small>
             <div id="manStatus">Ready to teach</div>
