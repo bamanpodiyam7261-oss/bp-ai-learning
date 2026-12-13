@@ -125,13 +125,14 @@
           <div class="bp-model-tags"><span>Biology</span><span>Science</span><span>Technology</span></div>
         </aside>
         <div class="bp-classroom-main">
-          <div class="bp-classroom-toolbar"><span><i></i> AI CLASS SESSION</span><span>BP AI Learning</span></div>
-          <div class="bp-classroom-teacher">
-            <div class="bp-teacher-portrait">👩🏻‍🏫</div>
-            <div><span class="bp-live-label">AI TEACHER</span><h3>Welcome to your classroom</h3><p>अपना विषय चुनें और AI Tutor से सवाल पूछें।</p></div>
-          </div>
-          <div class="bp-classroom-stats"><div><b>24/7</b><small>Learning access</small></div><div><b>9</b><small>Languages</small></div><div><b>AI</b><small>Study support</small></div></div>
-          <p class="bp-demo-note">नोट: यह क्लासरूम इंटरफेस है; वास्तविक लाइव वीडियो मीटिंग के लिए अलग वीडियो सेवा/API जोड़नी होगी।</p>
+          <div class="bp-classroom-toolbar"><span><i></i> LIVE VIDEO CLASSROOM</span><span>BP AI Learning</span></div>
+          <div class="bp-classroom-teacher"><div class="bp-teacher-portrait">👩🏻‍🏫</div><div><span class="bp-live-label">LIVE CLASS</span><h3>शिक्षक और विद्यार्थियों से जुड़ें</h3><p>एक Room ID साझा करके एक ही वीडियो क्लास में शामिल हों।</p></div></div>
+          <label for="bpRoomName">Class Room ID</label><input id="bpRoomName" maxlength="60" placeholder="जैसे: bp-zoology-class">
+          <div class="bp-live-actions"><button type="button" id="bpJoinClass">Join / Start Class</button><button type="button" id="bpLeaveClass" disabled>Leave Class</button></div>
+          <p id="bpClassStatus" role="status" aria-live="polite">LiveKit सेटअप होने पर वीडियो क्लास शुरू होगी।</p>
+          <div id="bpLiveVideoGrid" class="bp-live-video-grid"><video id="bpLocalVideo" autoplay playsinline muted></video></div>
+          <div class="bp-live-media-controls"><button type="button" id="bpToggleMic" disabled>Mic On/Off</button><button type="button" id="bpToggleCamera" disabled>Camera On/Off</button></div>
+          <p class="bp-demo-note">क्लास में शामिल होने के लिए Render पर LiveKit URL, API Key और API Secret सेट करना जरूरी है।</p>
         </div>
       </div>
     </section>
@@ -233,6 +234,15 @@
           <div class="bp-studio-controls">
             <button type="button" id="bpStudioMic">🎤 Speak</button>
             <button type="button" id="bpStudioStop">🔇 Stop Voice</button>
+          </div>
+
+          <div class="bp-pronunciation-box">
+            <h3>🎙️ AI Pronunciation Assessment</h3>
+            <p>भाषा चुनें, रिकॉर्डिंग शुरू करें और AI से उच्चारण पर सुझाव लें।</p>
+            <input id="bpPronunciationText" maxlength="500" placeholder="जिस वाक्य को बोलकर अभ्यास करना है, यहाँ लिखें">
+            <div class="bp-pronunciation-actions"><button type="button" id="bpRecordPronunciation">● Record</button><button type="button" id="bpStopPronunciation" disabled>Stop & Assess</button></div>
+            <p id="bpPronunciationStatus" role="status" aria-live="polite"></p>
+            <div id="bpPronunciationResult" class="bp-pronunciation-result"></div>
           </div>
 
           <p class="bp-studio-note">
@@ -372,6 +382,10 @@
   });
   if (clear && text) clear.addEventListener('click', () => { text.value=''; if(msg) msg.textContent='Editor cleared'; });
 })();
+</script>
+<script type="module">
+  try { window.BPLiveKit = await import('https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs'); }
+  catch (error) { console.error('LiveKit client could not load', error); }
 </script>
 <script src="/app.js"></script>
 
