@@ -767,3 +767,63 @@ footer{background:#040d1b!important;border-top:1px solid var(--bp-line)}
 }
 @media(max-width:380px){.bp-studio-stage{grid-template-columns:1fr!important}.bp-classroom-toolbar{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* BP AI Learning - final unified 3D polish */
+:root{--bp-cyan:#56e5ff;--bp-line:rgba(104,205,255,.28);--bp-text:#edf6ff}
+html{scroll-padding-top:112px}
+#courses,#tutor,#bpVirtualClass,#bpScriptEditor,#bp3dStudio{scroll-margin-top:112px}
+.bp-feature-section{position:relative;isolation:isolate;background:radial-gradient(circle at 100% 0,rgba(97,79,213,.22),transparent 38%),linear-gradient(145deg,#0c2948 0%,#07172d 70%,#101a3c 100%)!important}
+.bp-feature-section:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(120deg,rgba(255,255,255,.055),transparent 28%,transparent 70%,rgba(75,219,255,.045));z-index:-1}
+.bp-feature-heading h2{font-size:clamp(26px,4vw,36px);margin:12px 0;color:#f3f8ff;text-shadow:0 3px 18px rgba(75,205,255,.18)}
+.bp-feature-heading p{color:#c5d8ed;line-height:1.7}
+.bp-classroom-model,.bp-classroom-main,.bp-script-sidebar,.bp-script-workspace{border:1px solid rgba(103,201,255,.25)!important;border-radius:20px!important;background:linear-gradient(145deg,rgba(20,54,88,.96),rgba(7,22,42,.98))!important;box-shadow:0 7px 0 #041326,0 16px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.09)!important}
+.bp-classroom-toolbar{align-items:center;line-height:1.5}
+.bp-classroom-teacher h3{font-size:clamp(18px,2.5vw,23px);line-height:1.35}
+.bp-classroom-teacher p{color:#b8cce2;line-height:1.65}
+#bpRoomId,.bp-script-title,#bpScriptType,#bpScriptLang,#bpScriptText,#bpStudioLang,#bpStudioMode,#bpStudioInput{width:100%;min-width:0}
+.bp-live-actions,.bp-live-media-controls{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.bp-live-actions button,.bp-live-media-controls button{flex:1 1 145px;min-height:46px}
+#bpLiveVideoGrid{overflow:hidden}
+#bpLiveVideoGrid video{width:100%;object-fit:cover;aspect-ratio:16/9}
+.bp-script-sidebar,.bp-script-workspace{min-width:0;overflow:hidden}
+.bp-script-brand{color:#e9f5ff;font-size:18px;margin-bottom:12px}
+.bp-script-tip{margin-top:20px;padding:14px;border-radius:15px;background:linear-gradient(145deg,rgba(102,83,205,.2),rgba(8,25,47,.75));border:1px solid rgba(160,145,255,.2);color:#dceaff}
+.bp-script-tip p{color:#b7cce3;line-height:1.65;margin-bottom:0}
+.bp-script-toolbar{align-items:center;line-height:1.5}
+.bp-script-actions select{flex:1 1 160px}
+#bpScriptGenerate{flex:1 1 100%;min-height:48px}
+#bpScriptText{min-height:230px;line-height:1.8}
+#bpScriptMessage{color:#8eeed1;align-self:center}
+.bp-studio-heading h2{font-size:clamp(25px,4vw,36px)}
+.bp-studio-chat,.bp-pronunciation-box{border:1px solid rgba(102,204,255,.25)!important;border-radius:19px!important;background:linear-gradient(145deg,#102d4b,#07192f)!important;box-shadow:0 7px 0 #041326,0 14px 26px #0005!important;padding:clamp(14px,3vw,22px)!important}
+#bpStudioMessages{min-height:180px;max-height:340px;overflow:auto;padding:12px;border-radius:14px;background:rgba(2,10,23,.45);border:1px solid rgba(103,201,255,.14)}
+.bp-pronunciation-result{padding:14px!important;line-height:1.7;min-height:40px}
+.bp-main-nav{scrollbar-width:thin;scrollbar-color:#4b7fa9 #07172b;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.bp-main-nav a{scroll-snap-align:start}
+.course{min-height:260px;display:flex;flex-direction:column;align-items:flex-start}
+.course button{margin-top:auto!important}
+.course p{color:#b7cce3!important}
+#courses>h2,#tutor>h2{font-size:clamp(25px,4vw,34px);text-shadow:0 3px 18px rgba(75,205,255,.16)}
+@media(max-width:760px){
+  .bp-main-nav{position:sticky;top:76px;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;white-space:nowrap;padding:9px;gap:8px;margin:8px 0 16px}
+  .bp-main-nav a{display:inline-flex!important;flex:0 0 auto;font-size:12px;padding:10px 13px}
+  .bp-feature-section{width:100%;margin:18px 0 30px!important;padding:14px!important}
+  .bp-classroom-grid,.bp-script-layout{grid-template-columns:minmax(0,1fr)!important}
+  .bp-classroom-model,.bp-classroom-main,.bp-script-sidebar,.bp-script-workspace{width:100%;padding:14px!important}
+  .bp-script-actions{display:grid;grid-template-columns:1fr;gap:9px}
+  .bp-script-actions>*{width:100%;min-width:0}
+  #bpScriptText{min-height:200px}
+  .bp-live-actions button,.bp-live-media-controls button{flex:1 1 calc(50% - 8px);font-size:13px;padding:11px 9px}
+  .bp-studio-stage{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .bp-teacher{min-width:0}
+  .bp-studio-controls button{flex:1 1 130px}
+  .bp-studio-chat form{display:grid;grid-template-columns:1fr;gap:9px}
+  .bp-studio-chat form>*{width:100%;min-width:0}
+  #bpStudioMessages{max-height:280px}
+  .course{min-height:230px}
+}
+@media(max-width:380px){
+  .bp-main-nav a{font-size:11px;padding:9px 10px}
+  .bp-studio-stage{grid-template-columns:minmax(0,1fr)!important}
+  .bp-live-actions button,.bp-live-media-controls button{flex-basis:100%}
+}
