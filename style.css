@@ -608,3 +608,13 @@ header #logoutBtn {
   .bp-script-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .bp-script-actions button, .bp-script-actions select { flex: 1 1 100%; }
 }
+
+/* LiveKit classroom and audio pronunciation */
+.bp-live-actions,.bp-live-media-controls,.bp-pronunciation-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.bp-live-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+.bp-live-video-grid video{width:100%;min-height:150px;max-height:320px;object-fit:cover;background:#080e1d;border-radius:12px}
+.bp-pronunciation-box{margin-top:24px;padding:18px;border:1px solid rgba(88,177,255,.35);border-radius:16px;background:rgba(5,22,43,.72)}
+.bp-pronunciation-box input{width:100%;box-sizing:border-box;margin:10px 0}
+.bp-pronunciation-result{white-space:pre-wrap;line-height:1.6;margin-top:12px;padding:12px;border-radius:10px;background:rgba(0,0,0,.2)}
+#bpClassStatus,#bpPronunciationStatus{min-height:24px;color:#c2d3eb}
+button:disabled{opacity:.55;cursor:not-allowed}
