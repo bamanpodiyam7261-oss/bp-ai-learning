@@ -97,7 +97,7 @@ if (process.env.CORS_ORIGIN) {
   }));
 }
 
-app.use(express.json({ limit: "30kb" }));
+app.use(express.json({ limit: "8mb" }));
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -791,6 +791,79 @@ app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
   } catch (error) {
     console.error("Gemini Script Error:", error.message);
     return res.status(502).json({ error: "AI सेवा से जवाब नहीं मिला।" });
+  } finally { clearTimeout(timeout); }
+});
+
+// --------------------
+// LIVEKIT VIDEO CLASSROOM TOKEN
+// --------------------
+app.post("/api/livekit/token", auth, (req, res) => {
+  const apiKey = process.env.LIVEKIT_API_KEY;
+  const apiSecret = process.env.LIVEKIT_API_SECRET;
+  const livekitUrl = process.env.LIVEKIT_URL;
+  if (!apiKey || !apiSecret || !livekitUrl) {
+    return res.status(503).json({ error: "LiveKit सेटअप अधूरा है। Render Environment में LIVEKIT_URL, LIVEKIT_API_KEY और LIVEKIT_API_SECRET जोड़ें।" });
+  }
+  const roomName = String(req.body?.roomName || "").trim();
+  if (!/^[a-zA-Z0-9_-]{3,60}$/.test(roomName)) {
+    return res.status(400).json({ error: "Room ID में 3-60 अक्षर, नंबर, _ या - रखें।" });
+  }
+  const identity = `user-${req.user.id}-${req.user.role}`;
+  const now = Math.floor(Date.now() / 1000);
+  const accessToken = jwt.sign({
+    iss: apiKey,
+    sub: identity,
+    nbf: now - 5,
+    exp: now + 60 * 60,
+    name: String(req.user.name || identity).slice(0, 80),
+    video: { room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true }
+  }, apiSecret, { algorithm: "HS256", noTimestamp: true });
+  return res.json({ token: accessToken, serverUrl: livekitUrl, roomName, identity });
+});
+
+// --------------------
+// GEMINI AUDIO PRONUNCIATION FEEDBACK
+// --------------------
+app.post("/api/ai/pronunciation", auth, aiLimiter, async (req, res) => {
+  if (req.user.role !== "student") return res.status(403).json({ error: "केवल Student इस सुविधा का उपयोग कर सकते हैं।" });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: "Gemini API Key सेट नहीं है।" });
+  const audioBase64 = String(req.body?.audioBase64 || "");
+  const mimeType = String(req.body?.mimeType || "audio/webm");
+  const language = String(req.body?.language || "Hindi").slice(0, 40);
+  const expectedText = String(req.body?.expectedText || "").trim().slice(0, 500);
+  if (!audioBase64 || audioBase64.length > 6_500_000 || !/^audio\/(webm|ogg|wav|mpeg|mp4|aac|flac)(;.*)?$/i.test(mimeType)) {
+    return res.status(400).json({ error: "कृपया 5 MB से छोटी समर्थित audio recording दें।" });
+  }
+  const model = process.env.GEMINI_AUDIO_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const prompt = `You are a careful language pronunciation coach. Listen to the attached learner audio. Target language: ${language}. ${expectedText ? `Expected sentence: ${expectedText}.` : "If no expected sentence is provided, transcribe what the learner said."} Return feedback in Hindi with: transcript, clarity score from 0-100 (approximate, not a certified phonetic measurement), words/sounds that may need practice, and 2-3 specific improvement tips. If audio is unclear, say so and do not invent a score. Distinguish accent variation from actual pronunciation errors. Keep feedback supportive.`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45000);
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [
+          { text: prompt },
+          { inlineData: { mimeType: mimeType.split(";")[0], data: audioBase64 } }
+        ] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
+      }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error("Gemini pronunciation error:", data.error?.message || response.status);
+      return res.status(502).json({ error: "Audio का विश्लेषण नहीं हो सका। छोटी recording करके फिर कोशिश करें।" });
+    }
+    const feedback = (data.candidates?.[0]?.content?.parts || []).map(p => typeof p.text === "string" ? p.text : "").join("").trim();
+    if (!feedback) return res.status(502).json({ error: "AI ने audio feedback नहीं दिया। दोबारा कोशिश करें।" });
+    return res.json({ feedback });
+  } catch (error) {
+    console.error("Pronunciation analysis failed:", error.message);
+    return res.status(502).json({ error: "Audio analysis सेवा से जवाब नहीं मिला।" });
   } finally { clearTimeout(timeout); }
 });
 
