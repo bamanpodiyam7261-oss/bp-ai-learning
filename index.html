@@ -147,6 +147,9 @@
         <aside class="bp-script-sidebar"><div class="bp-script-brand">✦ <b>BP Script Studio</b></div><button type="button" class="selected">▤ &nbsp; My Script</button><button type="button" disabled>＋ &nbsp; New project</button><div class="bp-script-tip"><b>Writing tip</b><p>छोटे वाक्य लिखें और अपने विचारों को अलग-अलग पैराग्राफ में रखें।</p></div></aside>
         <div class="bp-script-workspace"><div class="bp-script-toolbar"><span>Document editor</span><span class="bp-save-state">● Local draft</span></div>
           <label class="bp-script-label" for="bpScriptTitle">Script title</label><input id="bpScriptTitle" class="bp-script-title" value="My Learning Notes" maxlength="100">
+          <label class="bp-script-label" for="bpScriptPrompt">AI से क्या बनवाना है?</label>
+          <input id="bpScriptPrompt" class="bp-script-title" maxlength="500" placeholder="जैसे: पर्यावरण पर 2 मिनट का भाषण">
+          <div class="bp-script-actions"><select id="bpScriptType" aria-label="Script type"><option value="भाषण">भाषण</option><option value="कहानी">कहानी</option><option value="YouTube वीडियो स्क्रिप्ट">YouTube वीडियो स्क्रिप्ट</option><option value="पढ़ाई के नोट्स">पढ़ाई के नोट्स</option><option value="निबंध">निबंध</option><option value="संवाद">संवाद</option></select><select id="bpScriptLang" aria-label="Script language"><option>Hindi</option><option>English</option><option>Telugu</option><option>Gondi</option><option>Marathi</option><option>Odia</option><option>Sanskrit</option><option>Russian</option><option>Chinese</option></select><button type="button" id="bpScriptGenerate">✦ Generate with AI</button></div>
           <label class="bp-script-label" for="bpScriptText">Your script</label><textarea id="bpScriptText" rows="9" placeholder="यहाँ अपना स्क्रिप्ट या नोट्स लिखना शुरू करें..."></textarea>
           <div class="bp-script-actions"><button type="button" class="bp-script-copy" id="bpScriptCopy">Copy text</button><button type="button" class="bp-script-clear" id="bpScriptClear">Clear</button><span id="bpScriptMessage" aria-live="polite"></span></div>
         </div>
@@ -208,6 +211,8 @@
             <option value="Chinese">Chinese</option>
           </select>
 
+          <label for="bpStudioMode">Practice Mode</label>
+          <select id="bpStudioMode"><option value="tutor">AI Tutor</option><option value="grammar">Grammar Practice</option><option value="speaking">Speaking Practice</option></select>
           <div id="bpStudioMessages" class="messages">
             <div class="bubble bot">
               नमस्ते! मैं आपकी AI Teacher हूँ।
