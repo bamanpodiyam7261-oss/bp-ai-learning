@@ -539,3 +539,81 @@ header #logoutBtn {
 #bp3dStudio .bubble.bot{background:#e9ddff;color:#30234e}
 #bp3dStudio .bp-studio-controls button{border:1px solid #5365a3}
 @media(max-width:760px){#studentDashboard{padding:12px 8px;border-radius:16px}.bp-main-nav{top:76px;margin-bottom:20px}.bp-feature-section{padding:0 5px;margin:34px auto 48px}.bp-classroom-grid{grid-template-columns:1fr}.bp-classroom-model{min-height:0}.bp-dna-art{min-height:150px;font-size:90px}.bp-classroom-teacher{min-height:180px;padding:15px;gap:12px}.bp-teacher-portrait{width:92px;height:92px;font-size:55px}.bp-classroom-teacher h3{font-size:16px}.bp-script-layout{grid-template-columns:1fr}.bp-script-sidebar{border-right:0;border-bottom:1px solid #29445f}.bp-script-tip{margin-top:15px}.bp-script-workspace{padding:14px}.bp-script-actions{flex-wrap:wrap}.bp-studio-stage{gap:8px}}
+
+
+/* BP mobile polish: visible section navigation and course icon contrast */
+.bp-main-nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 54px;
+}
+.bp-main-nav a {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  color: #e7f4ff !important;
+  background: #12314c !important;
+  border: 1px solid #315b78;
+  border-radius: 999px;
+  padding: 9px 13px;
+  line-height: 1.2;
+}
+.bp-main-nav a:focus-visible,
+.bp-main-nav a:hover {
+  background: #1c5274 !important;
+  outline: 2px solid #6edfff;
+  outline-offset: 2px;
+}
+#studentDashboard #courses .courseicon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  color: #7858ed !important;
+  background: linear-gradient(145deg, #f4efff, #dcecff) !important;
+  border: 1px solid #c9c5ff;
+  box-shadow: 0 8px 20px #050d1b55;
+  font-size: 0;
+}
+#studentDashboard #courses .courseicon::before {
+  content: "✦";
+  display: block;
+  color: #7657ed;
+  font-family: Arial, sans-serif;
+  font-size: 27px;
+  line-height: 1;
+  text-shadow: 0 2px 8px #7657ed35;
+}
+@media (max-width: 760px) {
+  .bp-main-nav {
+    position: relative;
+    top: auto;
+    z-index: 2;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin: 8px 0 20px;
+    padding: 10px;
+    min-height: 52px;
+  }
+  .bp-main-nav a {
+    display: inline-flex !important;
+    font-size: 11px;
+    padding: 9px 11px;
+  }
+  #studentDashboard {
+    overflow: hidden;
+  }
+  #studentDashboard #courses .course {
+    padding: 20px;
+  }
+  .bp-feature-heading h2 {
+    line-height: 1.2;
+  }
+  .bp-classroom-teacher {
+    align-items: center;
+  }
+}
