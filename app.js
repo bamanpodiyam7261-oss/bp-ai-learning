@@ -1400,7 +1400,10 @@ if ($("bpJoinClass")) {
     try {
       if (!window.BPLiveKit) throw new Error("LiveKit client लोड नहीं हुआ। पेज Refresh करें।");
       const authData = await api("/api/livekit/token", { method: "POST", body: JSON.stringify({ roomName }) });
-      const { Room, RoomEvent, Track } = window.BPLiveKit;
+      const { Room, RoomEvent, Track, createLocalTracks } = window.BPLiveKit;
+      if (typeof createLocalTracks !== "function") {
+        throw new Error("LiveKit media helper लोड नहीं हुआ। पेज Refresh करके फिर कोशिश करें।");
+      }
       bpLiveRoom = new Room({ adaptiveStream: true, dynacast: true });
       bpLiveRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
         const element = track.attach();
@@ -1412,13 +1415,22 @@ if ($("bpJoinClass")) {
       bpLiveRoom.on(RoomEvent.ParticipantDisconnected, () => bpClassStatus("एक participant क्लास से बाहर गया।"));
       bpLiveRoom.on(RoomEvent.Disconnected, () => bpClassStatus("क्लास से कनेक्शन समाप्त हो गया।"));
       await bpLiveRoom.connect(authData.serverUrl, authData.token);
-      bpLocalTracks = await bpLiveRoom.localParticipant.createCameraAndMicrophoneTracks();
-      bpLocalTracks.forEach(track => {
+      // LiveKit JS SDK v2 exposes createLocalTracks() as a module helper,
+      // not as localParticipant.createCameraAndMicrophoneTracks().
+      bpLocalTracks = await createLocalTracks({ audio: true, video: true });
+      for (const track of bpLocalTracks) {
         if (track.kind === Track.Kind.Video) {
-          const el = track.attach($("bpLocalVideo")); el.muted = true; el.className = "bp-local-video";
+          const localVideo = $("bpLocalVideo");
+          if (localVideo) {
+            track.attach(localVideo);
+            localVideo.muted = true;
+            localVideo.autoplay = true;
+            localVideo.playsInline = true;
+            localVideo.className = "bp-local-video";
+          }
         }
-        bpLiveRoom.localParticipant.publishTrack(track);
-      });
+        await bpLiveRoom.localParticipant.publishTrack(track);
+      }
       $("bpLeaveClass").disabled = false;
       $("bpToggleMic").disabled = false; $("bpToggleCamera").disabled = false;
       bpClassStatus(`क्लास में जुड़े हैं: ${authData.roomName}. यह Room ID अन्य विद्यार्थियों से साझा करें।`);
