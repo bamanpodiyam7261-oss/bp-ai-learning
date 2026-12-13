@@ -1382,6 +1382,109 @@ if ($("bpStudioStop")) {
 }
 
 // ============================================
+// LIVE VIDEO CLASSROOM (LIVEKIT)
+// ============================================
+let bpLiveRoom = null;
+let bpLocalTracks = [];
+const bpClassStatus = message => setText("bpClassStatus", message);
+
+if ($("bpJoinClass")) {
+  $("bpJoinClass").onclick = async () => {
+    if (!user || !["student", "admin"].includes(user.role)) {
+      bpClassStatus("पहले Login करें।"); return;
+    }
+    const roomName = $("bpRoomName").value.trim();
+    if (!roomName) { bpClassStatus("पहले Room ID लिखें।"); return; }
+    const joinBtn = $("bpJoinClass"); joinBtn.disabled = true;
+    bpClassStatus("Live classroom से कनेक्ट हो रहा है...");
+    try {
+      if (!window.BPLiveKit) throw new Error("LiveKit client लोड नहीं हुआ। पेज Refresh करें।");
+      const authData = await api("/api/livekit/token", { method: "POST", body: JSON.stringify({ roomName }) });
+      const { Room, RoomEvent, Track } = window.BPLiveKit;
+      bpLiveRoom = new Room({ adaptiveStream: true, dynacast: true });
+      bpLiveRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+        const element = track.attach();
+        element.autoplay = true; element.playsInline = true;
+        if (track.kind === Track.Kind.Video) element.className = "bp-remote-video";
+        $("bpLiveVideoGrid").appendChild(element);
+      });
+      bpLiveRoom.on(RoomEvent.TrackUnsubscribed, track => track.detach().forEach(el => el.remove()));
+      bpLiveRoom.on(RoomEvent.ParticipantDisconnected, () => bpClassStatus("एक participant क्लास से बाहर गया।"));
+      bpLiveRoom.on(RoomEvent.Disconnected, () => bpClassStatus("क्लास से कनेक्शन समाप्त हो गया।"));
+      await bpLiveRoom.connect(authData.serverUrl, authData.token);
+      bpLocalTracks = await bpLiveRoom.localParticipant.createCameraAndMicrophoneTracks();
+      bpLocalTracks.forEach(track => {
+        if (track.kind === Track.Kind.Video) {
+          const el = track.attach($("bpLocalVideo")); el.muted = true; el.className = "bp-local-video";
+        }
+        bpLiveRoom.localParticipant.publishTrack(track);
+      });
+      $("bpLeaveClass").disabled = false;
+      $("bpToggleMic").disabled = false; $("bpToggleCamera").disabled = false;
+      bpClassStatus(`क्लास में जुड़े हैं: ${authData.roomName}. यह Room ID अन्य विद्यार्थियों से साझा करें।`);
+    } catch (error) {
+      bpClassStatus(error.message || "क्लास से जुड़ने में समस्या हुई।");
+      joinBtn.disabled = false;
+    }
+  };
+}
+if ($("bpLeaveClass")) $("bpLeaveClass").onclick = async () => {
+  try { if (bpLiveRoom) await bpLiveRoom.disconnect(); } catch (_) {}
+  bpLiveRoom = null; bpLocalTracks = [];
+  $("bpLiveVideoGrid").innerHTML = '<video id="bpLocalVideo" autoplay playsinline muted></video>';
+  $("bpJoinClass").disabled = false; $("bpLeaveClass").disabled = true;
+  $("bpToggleMic").disabled = true; $("bpToggleCamera").disabled = true;
+  bpClassStatus("आप क्लास से बाहर आ गए हैं।");
+};
+if ($("bpToggleMic")) $("bpToggleMic").onclick = async () => {
+  if (bpLiveRoom) await bpLiveRoom.localParticipant.setMicrophoneEnabled(!bpLiveRoom.localParticipant.isMicrophoneEnabled);
+};
+if ($("bpToggleCamera")) $("bpToggleCamera").onclick = async () => {
+  if (bpLiveRoom) await bpLiveRoom.localParticipant.setCameraEnabled(!bpLiveRoom.localParticipant.isCameraEnabled);
+};
+
+// ============================================
+// AUDIO PRONUNCIATION ASSESSMENT
+// ============================================
+let bpMediaRecorder = null;
+let bpAudioChunks = [];
+let bpAudioStream = null;
+if ($("bpRecordPronunciation")) $("bpRecordPronunciation").onclick = async () => {
+  if (!user || user.role !== "student") { setText("bpPronunciationStatus", "पहले Student Login करें।"); return; }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { setText("bpPronunciationStatus", "इस Browser में audio recording उपलब्ध नहीं है। Chrome में खोलें।"); return; }
+  try {
+    bpAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    bpAudioChunks = [];
+    const options = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? { mimeType: "audio/webm;codecs=opus" } : {};
+    bpMediaRecorder = new MediaRecorder(bpAudioStream, options);
+    bpMediaRecorder.ondataavailable = event => { if (event.data.size) bpAudioChunks.push(event.data); };
+    bpMediaRecorder.start();
+    $("bpRecordPronunciation").disabled = true; $("bpStopPronunciation").disabled = false;
+    setText("bpPronunciationStatus", "रिकॉर्डिंग चालू है... बोलकर Stop & Assess दबाएँ।");
+  } catch (error) { setText("bpPronunciationStatus", "Microphone permission दें: " + error.message); }
+};
+if ($("bpStopPronunciation")) $("bpStopPronunciation").onclick = () => {
+  if (!bpMediaRecorder || bpMediaRecorder.state === "inactive") return;
+  $("bpStopPronunciation").disabled = true;
+  bpMediaRecorder.onstop = async () => {
+    try {
+      if (bpAudioStream) bpAudioStream.getTracks().forEach(track => track.stop());
+      const blob = new Blob(bpAudioChunks, { type: bpMediaRecorder.mimeType || "audio/webm" });
+      if (!blob.size || blob.size > 5 * 1024 * 1024) throw new Error("Recording खाली है या 5 MB से बड़ी है। छोटी recording करें।");
+      setText("bpPronunciationStatus", "Gemini आपकी आवाज़ का विश्लेषण कर रहा है...");
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1] || ""); reader.onerror = reject; reader.readAsDataURL(blob);
+      });
+      const data = await api("/api/ai/pronunciation", { method: "POST", body: JSON.stringify({ audioBase64: base64, mimeType: blob.type || "audio/webm", language: $("bpStudioLang").value, expectedText: $("bpPronunciationText").value.trim() }) });
+      $("bpPronunciationResult").textContent = data.feedback;
+      setText("bpPronunciationStatus", "विश्लेषण पूरा हुआ।");
+    } catch (error) { setText("bpPronunciationStatus", error.message); }
+    finally { $("bpRecordPronunciation").disabled = false; $("bpStopPronunciation").disabled = true; }
+  };
+  bpMediaRecorder.stop();
+};
+
+// ============================================
 // START APPLICATION
 // ============================================
 
