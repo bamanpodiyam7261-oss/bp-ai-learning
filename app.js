@@ -1,3 +1,4 @@
+
 "use strict";
 
 // ============================================
@@ -467,6 +468,7 @@ async function loadCourses() {
     setText("courseGrid", error.message);
   }
 }
+
 function renderCourses(list) {
   if (!$("courseGrid")) return;
 
@@ -1134,6 +1136,7 @@ if ($("bpStudioChatForm")) {
           {
             method: "POST",
             body: JSON.stringify({
+              mode: $("bpStudioMode") ? $("bpStudioMode").value : "tutor",
               message:
                 "You are " +
                 teacherName +
@@ -1184,6 +1187,36 @@ if ($("bpStudioChatForm")) {
       }
     };
 }
+
+// ============================================
+// AI SCRIPT GENERATOR
+// ============================================
+if ($("bpScriptGenerate")) {
+  $("bpScriptGenerate").onclick = async () => {
+    if (!user || user.role !== "student") {
+      setText("bpScriptMessage", "पहले Student Login करें।");
+      return;
+    }
+    const topic = $("bpScriptPrompt")?.value.trim();
+    if (!topic) { setText("bpScriptMessage", "कृपया विषय लिखें।"); return; }
+    const btn = $("bpScriptGenerate");
+    btn.disabled = true;
+    setText("bpScriptMessage", "AI आपकी Script बना रहा है...");
+    try {
+      const type = $("bpScriptType")?.value || "भाषण";
+      const language = $("bpScriptLang")?.value || "Hindi";
+      const data = await api("/api/ai/script", {
+        method: "POST",
+        body: JSON.stringify({ topic, type, language })
+      });
+      if ($("bpScriptText")) $("bpScriptText").value = data.reply;
+      if ($("bpScriptTitle")) $("bpScriptTitle").value = topic.slice(0, 100);
+      setText("bpScriptMessage", "Script तैयार है। अब आप इसे Edit या Copy कर सकते हैं।");
+    } catch (error) { setText("bpScriptMessage", error.message); }
+    finally { btn.disabled = false; }
+  };
+}
+
 // ============================================
 // TEACHER VOICE - STRICT LANGUAGE CLEANING
 // ============================================
@@ -1228,7 +1261,7 @@ function cleanSpeechText(message, language = "Hindi") {
   );
 
   text = text.replace(unwanted, " ");
-  text = text.replace(/\s+/g, " ").trim();
+  text = text.replace(/\\s+/g, " ").trim();
 
   return text;
 }
