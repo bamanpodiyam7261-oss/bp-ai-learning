@@ -316,6 +316,7 @@ function safeEqualHex(a, b) {
     aBuffer.length > 0 &&
     crypto.timingSafeEqual(aBuffer, bBuffer);
 }
+
 app.post("/api/auth/forgot-password", forgotPasswordLimiter, async (req, res) => {
   const email = normalizeEmail(req.body?.email);
 
@@ -634,12 +635,18 @@ app.get("/api/progress", auth, (req, res) => {
 // GEMINI AI TUTOR
 // --------------------
 
-app.post("/api/ai/chat", aiLimiter, async (req, res) => {
+app.post("/api/ai/chat", auth, aiLimiter, async (req, res) => {
   const message = req.body?.message;
   const language = typeof req.body?.language === "string"
     ? req.body.language.slice(0, 40)
     : "Hindi";
   const history = req.body?.history;
+  const mode = typeof req.body?.mode === "string" ? req.body.mode : "tutor";
+  const modeInstruction = mode === "grammar"
+    ? "Run a grammar lesson: ask one short question at a time, correct the learner gently, explain the rule and give one practice example."
+    : mode === "speaking"
+      ? "Act as a speaking partner: use short natural conversational turns, invite the learner to answer aloud, and correct the transcript constructively. Do not claim to measure pronunciation acoustically."
+      : "Teach patiently with examples and step-by-step explanations.";
 
   if (
     typeof message !== "string" ||
@@ -703,8 +710,7 @@ app.post("/api/ai/chat", aiLimiter, async (req, res) => {
                 "You are BP AI Learning's patient and friendly tutor. " +
                 "Explain clearly at beginner level. Reply in " +
                 language +
-                " unless the user asks otherwise. Use simple language, " +
-                "examples and step-by-step explanations."
+                " unless the user asks otherwise. Use simple language. " + modeInstruction
             }]
           },
           contents,
@@ -742,6 +748,50 @@ app.post("/api/ai/chat", aiLimiter, async (req, res) => {
     console.error("Gemini Tutor Error:", error.message);
     return res.status(502).json({ error: "AI सेवा से जवाब नहीं मिला। Render Server Logs जाँचें।" });
   }
+});
+
+// --------------------
+// AI SCRIPT GENERATOR (STUDENT LOGIN REQUIRED)
+// --------------------
+app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
+  if (req.user.role !== "student") {
+    return res.status(403).json({ error: "केवल Student इस सुविधा का उपयोग कर सकते हैं।" });
+  }
+  const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+  const type = typeof req.body?.type === "string" ? req.body.type.slice(0, 60) : "भाषण";
+  const language = typeof req.body?.language === "string" ? req.body.language.slice(0, 40) : "Hindi";
+  if (!topic || topic.length > 500) {
+    return res.status(400).json({ error: "विषय 1 से 500 अक्षरों में लिखें।" });
+  }
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: "Gemini API Key सेट नहीं है। Render Environment जाँचें।" });
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: `You are BP AI Learning Script Studio. Create an original, well-structured ${type} in ${language}. Use a suitable title, clear sections and beginner-friendly language. Return only the finished script.` }] },
+        contents: [{ role: "user", parts: [{ text: `Create a ${type} about: ${topic}` }] }],
+        generationConfig: { temperature: 0.7, maxOutputTokens: 2500 }
+      }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error("Gemini Script Error:", data.error?.message || response.status);
+      return res.status(502).json({ error: "AI Script नहीं बन पाई। थोड़ी देर बाद कोशिश करें।" });
+    }
+    const reply = (data.candidates?.[0]?.content?.parts || []).map(part => typeof part.text === "string" ? part.text : "").join("").trim();
+    if (!reply) return res.status(502).json({ error: "AI ने खाली जवाब दिया। दोबारा कोशिश करें।" });
+    return res.json({ reply });
+  } catch (error) {
+    console.error("Gemini Script Error:", error.message);
+    return res.status(502).json({ error: "AI सेवा से जवाब नहीं मिला।" });
+  } finally { clearTimeout(timeout); }
 });
 
 // --------------------
