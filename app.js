@@ -64,6 +64,10 @@ function openAuth(role = "student") {
 
   syncAuth();
 
+  if ($("authEmail") && !$("authEmail").value) {
+    $("authEmail").value = localStorage.getItem("bp_last_email") || "";
+  }
+
   if ($("modal")) {
     $("modal").classList.remove("hidden");
   }
@@ -83,8 +87,8 @@ function syncAuth() {
     loginRole === "admin"
       ? "केवल Admin account से Login करें।"
       : authMode === "login"
-        ? "अपने Student account में Login करें।"
-        : "अपना नया Student account बनाएं।";
+        ? "पहले से अकाउंट है? अपनी पुरानी Email ID और Password से Login करें।"
+        : "पहली बार आए हैं? अपना Student account केवल एक बार बनाएं।";
 
   $("authName").classList.toggle(
     "hidden",
@@ -104,8 +108,8 @@ function syncAuth() {
 
   $("switchAuth").textContent =
     authMode === "login"
-      ? "Create a new student account"
-      : "Already have an account? Login";
+      ? "पहली बार? नया Student Account बनाएं"
+      : "पहले से Account है? Login करें";
 
   if ($("forgotPasswordBtn")) {
     $("forgotPasswordBtn").classList.toggle(
@@ -182,6 +186,9 @@ if ($("authForm")) {
       user = data.user;
 
       localStorage.setItem("bp_token", token);
+      if (data.user && data.user.email) {
+        localStorage.setItem("bp_last_email", data.user.email);
+      }
 
       $("modal").classList.add("hidden");
       $("authForm").reset();
@@ -190,7 +197,12 @@ if ($("authForm")) {
       updateAuth();
 
     } catch (error) {
-      setText("authMsg", error.message);
+      const message = String(error.message || "");
+      if (authMode === "register" && /पहले से पंजीकृत|already|exists/i.test(message)) {
+        setText("authMsg", "इस Email ID से Account पहले से बना हुआ है। नया Account न बनाएं—अपनी पुरानी Email ID और Password से Login करें।");
+      } else {
+        setText("authMsg", message);
+      }
     } finally {
       $("authSubmit").disabled = false;
     }
