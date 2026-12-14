@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
@@ -38,6 +37,63 @@
 .bp-helpdesk-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
 .bp-helpdesk-form textarea{width:100%;min-width:0;resize:vertical}
 @media(max-width:600px){.bp-helpdesk-form{grid-template-columns:1fr}.bp-helpdesk-form button{width:100%}}
+</style>
+
+<!-- BP AI Learning: Login and Registration button spacing fix -->
+<style>
+#modal .modal-card {
+  box-sizing: border-box;
+  width: min(92%, 520px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+#modal #authForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+#modal #authForm input,
+#modal #authForm button,
+#modal #switchAuth,
+#modal #forgotPasswordBtn,
+#modal #forgotBox button {
+  display: block;
+  position: static;
+  float: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  height: auto;
+  margin: 10px 0;
+  padding: 14px 12px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+#modal #switchAuth,
+#modal #forgotPasswordBtn {
+  text-align: center;
+}
+
+#modal .close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+@media (max-width: 480px) {
+  #modal .modal-card {
+    width: 94%;
+    padding: 20px 16px;
+  }
+}
 </style>
 </head>
 
@@ -93,7 +149,6 @@
     </div>
 
     <!-- COURSES -->
-
     <section class="section" id="courses">
       <h2>Explore Courses</h2>
       <input id="search" placeholder="Search courses...">
@@ -103,10 +158,8 @@
     </section>
 
     <!-- AI TUTOR -->
-
     <section id="tutor" class="section">
       <h2>BP AI Tutor</h2>
-
       <label>जवाब की भाषा
         <select id="lang">
           <option>Hindi</option>
@@ -123,14 +176,10 @@
 
       <div class="chatbox">
         <div id="messages" class="messages">
-          <div class="bubble bot">
-            नमस्ते! मैं आपका BP AI Tutor हूँ।
-          </div>
+          <div class="bubble bot">नमस्ते! मैं आपका BP AI Tutor हूँ।</div>
         </div>
-
         <form id="chatForm">
-          <input id="chatInput" maxlength="4000"
-            placeholder="अपना सवाल लिखें..." required>
+          <input id="chatInput" maxlength="4000" placeholder="अपना सवाल लिखें..." required>
           <button class="primary">Send</button>
         </form>
       </div>
@@ -205,85 +254,45 @@
     </section>
 
     <!-- BP AI 3D STUDIO -->
-
     <section id="bp3dStudio" class="section">
       <div class="bp-studio-shell">
-
         <div class="bp-studio-heading">
           <span class="eyebrow">BP AI VIRTUAL CLASSROOM</span>
           <h2>BP AI 3D Studio</h2>
           <p>अपने AI Teachers से बात करें और नई भाषाएँ सीखें।</p>
         </div>
-
         <div class="bp-studio-stage">
-
           <div class="bp-teacher">
             <div class="bp-avatar-frame"><canvas id="girlAvatar" class="bp-avatar-canvas" aria-hidden="true"></canvas><img class="bp-real-avatar" src="/ai-girl-teacher.jpg" alt="Realistic AI Girl Teacher"></div>
             <h3>AI Girl Teacher</h3>
             <small>Female Language Teacher</small>
             <div id="girlStatus">Ready to teach</div>
           </div>
-
           <div class="bp-teacher">
             <div class="bp-avatar-frame"><canvas id="manAvatar" class="bp-avatar-canvas" aria-hidden="true"></canvas><img class="bp-real-avatar" src="/ai-man-teacher.jpg" alt="Realistic AI Man Teacher"></div>
             <h3>AI Man Teacher</h3>
             <small>Male Language Teacher</small>
             <div id="manStatus">Ready to teach</div>
           </div>
-
         </div>
-
         <div class="bp-studio-controls">
-          <button type="button" id="girlSelectBtn" class="active">
-            Talk to AI Girl
-          </button>
-
-          <button type="button" id="manSelectBtn">
-            Talk to AI Man
-          </button>
+          <button type="button" id="girlSelectBtn" class="active">Talk to AI Girl</button>
+          <button type="button" id="manSelectBtn">Talk to AI Man</button>
         </div>
         <p id="bpDidTeacherStatus" class="small-note" aria-live="polite">D-ID AI Teacher: Student Dashboard में चयन करें।</p>
-
         <div class="bp-studio-chat">
-
           <label for="bpStudioLang">Learning Language</label>
-
           <select id="bpStudioLang">
-            <option value="Hindi">Hindi</option>
-            <option value="English">English</option>
-            <option value="Gondi">Gondi</option>
-            <option value="Telugu">Telugu</option>
-            <option value="Marathi">Marathi</option>
-            <option value="Odia">Odia</option>
-            <option value="Sanskrit">Sanskrit</option>
-            <option value="Russian">Russian</option>
-            <option value="Chinese">Chinese</option>
+            <option value="Hindi">Hindi</option><option value="English">English</option><option value="Gondi">Gondi</option><option value="Telugu">Telugu</option><option value="Marathi">Marathi</option><option value="Odia">Odia</option><option value="Sanskrit">Sanskrit</option><option value="Russian">Russian</option><option value="Chinese">Chinese</option>
           </select>
-
           <label for="bpStudioMode">Practice Mode</label>
           <select id="bpStudioMode"><option value="tutor">AI Tutor</option><option value="grammar">Grammar Practice</option><option value="speaking">Speaking Practice</option></select>
-          <div id="bpStudioMessages" class="messages">
-            <div class="bubble bot">
-              नमस्ते! मैं आपकी AI Teacher हूँ।
-              आज क्या सीखना चाहते हैं?
-            </div>
-          </div>
-
+          <div id="bpStudioMessages" class="messages"><div class="bubble bot">नमस्ते! मैं आपकी AI Teacher हूँ। आज क्या सीखना चाहते हैं?</div></div>
           <form id="bpStudioChatForm">
-            <input
-              id="bpStudioInput"
-              type="text"
-              maxlength="4000"
-              placeholder="अपना सवाल लिखें..."
-              required>
+            <input id="bpStudioInput" type="text" maxlength="4000" placeholder="अपना सवाल लिखें..." required>
             <button type="submit">Send</button>
           </form>
-
-          <div class="bp-studio-controls">
-            <button type="button" id="bpStudioMic">🎤 Speak</button>
-            <button type="button" id="bpStudioStop">🔇 Stop Voice</button>
-          </div>
-
+          <div class="bp-studio-controls"><button type="button" id="bpStudioMic">🎤 Speak</button><button type="button" id="bpStudioStop">🔇 Stop Voice</button></div>
           <div class="bp-pronunciation-box">
             <h3>🎙️ AI Pronunciation Assessment</h3>
             <p>भाषा चुनें, रिकॉर्डिंग शुरू करें और AI से उच्चारण पर सुझाव लें।</p>
@@ -292,46 +301,41 @@
             <p id="bpPronunciationStatus" role="status" aria-live="polite"></p>
             <div id="bpPronunciationResult" class="bp-pronunciation-result"></div>
           </div>
-
-          <p class="bp-studio-note">
-            Powered by BP AI Learning
-          </p>
-
+          <p class="bp-studio-note">Powered by BP AI Learning</p>
         </div>
       </div>
     </section>
-
   </section>
 
-    <!-- D-ID AI TEACHER: available only while Student Dashboard is open -->
-    <section id="bpDidTeacherSection" class="bp-feature-section" aria-labelledby="bpDidTeacherTitle">
-      <div class="bp-feature-heading">
-        <span class="eyebrow">LIVE AI TEACHER</span>
-        <h2 id="bpDidTeacherTitle">AI Video Teacher</h2>
-        <p>पहले Girl या Man Teacher चुनें, फिर नीचे दिए बटन से वीडियो टीचर चालू करें। Logout करने पर यह बंद हो जाएगा।</p>
+  <!-- D-ID AI TEACHER: available only while Student Dashboard is open -->
+  <section id="bpDidTeacherSection" class="bp-feature-section" aria-labelledby="bpDidTeacherTitle">
+    <div class="bp-feature-heading">
+      <span class="eyebrow">LIVE AI TEACHER</span>
+      <h2 id="bpDidTeacherTitle">AI Video Teacher</h2>
+      <p>पहले Girl या Man Teacher चुनें, फिर नीचे दिए बटन से वीडियो टीचर चालू करें। Logout करने पर यह बंद हो जाएगा।</p>
+    </div>
+    <div class="bp-did-launch-controls">
+      <div class="bp-did-teacher-picker" role="group" aria-label="AI Teacher चुनें">
+        <button type="button" id="bpDidGirlBtn" class="primary" aria-pressed="true">👩 Girl Teacher</button>
+        <button type="button" id="bpDidManBtn" class="outline" aria-pressed="false">👨 Man Teacher</button>
       </div>
-      <div class="bp-did-launch-controls">
-        <div class="bp-did-teacher-picker" role="group" aria-label="AI Teacher चुनें">
-          <button type="button" id="bpDidGirlBtn" class="primary" aria-pressed="true">👩 Girl Teacher</button>
-          <button type="button" id="bpDidManBtn" class="outline" aria-pressed="false">👨 Man Teacher</button>
-        </div>
-        <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
-        <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Girl Teacher चुनी गई हैं। चालू करने के लिए बटन दबाएँ।</p>
-      </div>
-    </section>
+      <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
+      <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Girl Teacher चुनी गई हैं। चालू करने के लिए बटन दबाएँ।</p>
+    </div>
+  </section>
 
-    <section class="adminform" id="bpStudentQuizPanel">
-      <h2>📝 आपके Course Quiz</h2>
-      <div id="studentQuizList"><p>Quiz लोड हो रहे हैं...</p></div>
-      <div id="bpQuizTake" class="hidden">
-        <h3 id="bpQuizTitle"></h3>
-        <div id="bpQuizQuestions"></div>
-        <button type="button" class="primary" id="bpQuizSubmit">Quiz Submit करें</button>
-        <p id="bpQuizResult" role="status"></p>
-      </div>
-      <h3>मेरे Quiz Results</h3>
-      <div id="studentQuizResults"></div>
-    </section>
+  <section class="adminform" id="bpStudentQuizPanel">
+    <h2>📝 आपके Course Quiz</h2>
+    <div id="studentQuizList"><p>Quiz लोड हो रहे हैं...</p></div>
+    <div id="bpQuizTake" class="hidden">
+      <h3 id="bpQuizTitle"></h3>
+      <div id="bpQuizQuestions"></div>
+      <button type="button" class="primary" id="bpQuizSubmit">Quiz Submit करें</button>
+      <p id="bpQuizResult" role="status"></p>
+    </div>
+    <h3>मेरे Quiz Results</h3>
+    <div id="studentQuizResults"></div>
+  </section>
 
   <section class="adminform bp-record-panel" id="bpStudentRecordPanel">
     <h2>📁 मेरा Student Record</h2>
@@ -360,18 +364,12 @@
     <div id="studentCertificatesList"><p>आपके प्रमाण-पत्र यहाँ दिखाई देंगे।</p></div>
   </div>
 
-  </section>
-
   <!-- ADMIN DASHBOARD -->
-
   <section id="admin" class="section admin hidden">
-
     <span class="eyebrow">CONTROL CENTER</span>
     <h2>Admin Dashboard</h2>
-
     <button id="refreshAdmin" class="outline">Refresh</button>
     <div id="adminStats" class="metrics"></div>
-
     <div class="adminform">
       <h3>Add a course</h3>
       <input id="cTitle" placeholder="Course title">
@@ -380,10 +378,8 @@
       <button id="addCourse" class="primary">Add course</button>
       <p id="adminMsg"></p>
     </div>
-
     <h3>All courses</h3>
     <div id="adminCourses"></div>
-
     <section class="adminform" id="bpAdminStudentRecords">
       <h3>📚 Student Record Management</h3>
       <p>सभी विद्यार्थियों के रिकॉर्ड खोजें, देखें, प्रोफाइल अपडेट करें और उपस्थिति दर्ज करें।</p>
@@ -392,10 +388,8 @@
       <div id="bpAdminRecordList"></div>
       <div id="bpAdminRecordDetail"></div>
     </section>
-
     <h3>Registered Students</h3>
     <div id="adminUsers"></div>
-
     <div class="adminform" id="bpAdminQuizPanel">
       <h3>📝 Quiz Management</h3>
       <label for="bpAdminQuizCourse">Course चुनें</label>
@@ -424,7 +418,6 @@
       <h4>Published Quizzes</h4><div id="bpAdminQuizList"></div>
       <h4>Student Quiz Results</h4><div id="bpAdminQuizResults"></div>
     </div>
-
     <div class="adminform" id="certificateAdminPanel">
       <h3>🏆 Digital Certificate जारी करें</h3>
       <p>विद्यार्थी का कोर्स पूरा होना चाहिए और Quiz में कम-से-कम 40% अंक होने चाहिए। प्रतिशत Quiz से अपने आप लिया जाएगा।</p>
@@ -437,89 +430,40 @@
       <h3>जारी प्रमाण-पत्र</h3>
       <div id="adminCertificates"></div>
     </div>
-
   </section>
-
 </main>
 
 <!-- LOGIN AND REGISTRATION MODAL -->
-
 <div id="modal" class="modal hidden">
   <div class="modal-card">
-
     <button id="closeModal" class="close">×</button>
-
     <h2 id="modalTitle">Welcome</h2>
     <p id="modalHint">Login to continue.</p>
-
     <form id="authForm">
       <input id="authName" placeholder="Your name" class="hidden">
-
-      <input id="authEmail" type="email" autocomplete="username"
-        placeholder="Email address" required>
-
-      <input id="authPassword" type="password" autocomplete="current-password"
-        placeholder="Password (minimum 8 characters)"
-        minlength="8" required>
-
+      <input id="authEmail" type="email" autocomplete="username" placeholder="Email address" required>
+      <input id="authPassword" type="password" autocomplete="current-password" placeholder="Password (minimum 8 characters)" minlength="8" required>
       <button id="authSubmit" class="primary">Login</button>
     </form>
-
-    <button id="switchAuth" class="textbtn">
-      पहली बार? नया Student Account बनाएं
-    </button>
-
-    <button id="forgotPasswordBtn" class="textbtn">
-      Forgot Password?
-    </button>
-
+    <button id="switchAuth" class="textbtn">पहली बार? नया Student Account बनाएं</button>
+    <button id="forgotPasswordBtn" class="textbtn">Forgot Password?</button>
     <!-- PASSWORD RESET -->
-
     <div id="forgotBox" class="hidden">
-
       <h3>Reset Password</h3>
       <p>अपने Registered Email पर OTP प्राप्त करें।</p>
-
       <form id="forgotForm">
-
-        <input id="forgotEmail" type="email"
-          placeholder="Registered Email" required>
-
-        <button id="sendOtpBtn" class="primary">
-          Send OTP
-        </button>
-
+        <input id="forgotEmail" type="email" placeholder="Registered Email" required>
+        <button id="sendOtpBtn" class="primary">Send OTP</button>
       </form>
-
       <form id="resetForm" class="hidden">
-
-        <input id="resetOtp" type="text"
-          inputmode="numeric"
-          maxlength="6"
-          placeholder="6 Digit OTP"
-          required>
-
-        <input id="newPassword" type="password"
-          minlength="8"
-          placeholder="New Password"
-          required>
-
-        <button class="primary" type="submit">
-          Reset Password
-        </button>
-
+        <input id="resetOtp" type="text" inputmode="numeric" maxlength="6" placeholder="6 Digit OTP" required>
+        <input id="newPassword" type="password" minlength="8" placeholder="New Password" required>
+        <button class="primary" type="submit">Reset Password</button>
       </form>
-
-      <button id="backToLogin" class="textbtn">
-        Back to Login
-      </button>
-
+      <button id="backToLogin" class="textbtn">Back to Login</button>
       <p id="forgotMsg"></p>
-
     </div>
-
     <p id="authMsg"></p>
-
   </div>
 </div>
 
@@ -541,12 +485,12 @@
   if (clear && text) clear.addEventListener('click', () => { text.value=''; if(msg) msg.textContent='Editor cleared'; });
 })();
 </script>
+
 <script type="module">
   try { window.BPLiveKit = await import('https://cdn.jsdelivr.net/npm/livekit-client@2.15.6/dist/livekit-client.esm.mjs'); }
   catch (error) { console.error('LiveKit client could not load', error); }
 </script>
 <script src="/app.js"></script>
-
 
 <!-- D-ID AI Teacher: manual launch, student-only, cleaned up on logout -->
 <script>
@@ -601,6 +545,17 @@
     if (manBtn) manBtn.classList.toggle("outline", selectedTeacher !== "man");
   }
 
+  function removeDidWidget() {
+    if (didScript) {
+      didScript.remove();
+      didScript = null;
+    }
+    document.querySelectorAll('did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]')
+      .forEach(element => element.remove());
+    widgetActive = false;
+    updateButton();
+  }
+
   function chooseTeacher(nextTeacher) {
     if (!TEACHERS[nextTeacher]) return;
     if (selectedTeacher === nextTeacher) return;
@@ -611,17 +566,6 @@
     window.dispatchEvent(new CustomEvent("bp:did-teacher-change", {
       detail: { teacher: selectedTeacher }
     }));
-  }
-
-  function removeDidWidget() {
-    if (didScript) {
-      didScript.remove();
-      didScript = null;
-    }
-    document.querySelectorAll('did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]')
-      .forEach(element => element.remove());
-    widgetActive = false;
-    updateButton();
   }
 
   function loadDidWidget() {
