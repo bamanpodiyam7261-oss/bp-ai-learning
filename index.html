@@ -283,6 +283,25 @@
       </div>
     </section>
 
+    <section class="adminform" id="bpStudentQuizPanel">
+      <h2>📝 आपके Course Quiz</h2>
+      <div id="studentQuizList"><p>Quiz लोड हो रहे हैं...</p></div>
+      <div id="bpQuizTake" class="hidden">
+        <h3 id="bpQuizTitle"></h3>
+        <div id="bpQuizQuestions"></div>
+        <button type="button" class="primary" id="bpQuizSubmit">Quiz Submit करें</button>
+        <p id="bpQuizResult" role="status"></p>
+      </div>
+      <h3>मेरे Quiz Results</h3>
+      <div id="studentQuizResults"></div>
+    </section>
+
+  <div id="studentCertificates" class="adminform">
+    <h2>🏆 मेरे Digital Certificates</h2>
+    <p>कोर्स पूरा करने और कम-से-कम 40% अंक प्राप्त करने पर प्रमाण-पत्र यहाँ दिखाई देगा।</p>
+    <div id="studentCertificatesList"><p>आपके प्रमाण-पत्र यहाँ दिखाई देंगे।</p></div>
+  </div>
+
   </section>
 
   <!-- ADMIN DASHBOARD -->
@@ -309,6 +328,48 @@
 
     <h3>Registered Students</h3>
     <div id="adminUsers"></div>
+
+    <div class="adminform" id="bpAdminQuizPanel">
+      <h3>📝 Quiz Management</h3>
+      <label for="bpAdminQuizCourse">Course चुनें</label>
+      <select id="bpAdminQuizCourse"></select>
+      <label for="bpAdminQuizTitle">Quiz का नाम</label>
+      <input id="bpAdminQuizTitle" placeholder="जैसे Chapter 1 Test">
+      <h4>Admin द्वारा प्रश्न जोड़ें</h4>
+      <textarea id="bpQuestionText" placeholder="प्रश्न लिखें"></textarea>
+      <input id="bpOptionA" placeholder="विकल्प A">
+      <input id="bpOptionB" placeholder="विकल्प B">
+      <input id="bpOptionC" placeholder="विकल्प C">
+      <input id="bpOptionD" placeholder="विकल्प D">
+      <label for="bpCorrectOption">सही उत्तर</label>
+      <select id="bpCorrectOption"><option>A</option><option>B</option><option>C</option><option>D</option></select>
+      <label for="bpQuestionPoints">प्रश्न के अंक</label>
+      <input id="bpQuestionPoints" type="number" min="1" max="20" value="1">
+      <button type="button" id="bpAddQuestion">प्रश्न जोड़ें</button>
+      <div id="bpAdminQuestionList"></div>
+      <button type="button" class="primary" id="bpSaveManualQuiz">Manual Quiz प्रकाशित करें</button>
+      <hr>
+      <h4>AI से Quiz बनाएं</h4>
+      <label for="bpAIQuizCount">प्रश्नों की संख्या (3–20)</label>
+      <input id="bpAIQuizCount" type="number" min="3" max="20" value="5">
+      <button type="button" class="primary" id="bpGenerateAIQuiz">✨ AI Quiz Generate & Publish</button>
+      <p id="bpAdminQuizMsg" role="status"></p>
+      <h4>Published Quizzes</h4><div id="bpAdminQuizList"></div>
+      <h4>Student Quiz Results</h4><div id="bpAdminQuizResults"></div>
+    </div>
+
+    <div class="adminform" id="certificateAdminPanel">
+      <h3>🏆 Digital Certificate जारी करें</h3>
+      <p>विद्यार्थी का कोर्स पूरा होना चाहिए और Quiz में कम-से-कम 40% अंक होने चाहिए। प्रतिशत Quiz से अपने आप लिया जाएगा।</p>
+      <label for="certificateStudent">Student</label>
+      <select id="certificateStudent"><option value="">Student चुनें</option></select>
+      <label for="certificateCourse">Course</label>
+      <select id="certificateCourse"><option value="">Course चुनें</option></select>
+      <button type="button" class="primary" id="issueCertificateBtn">Issue Digital Certificate</button>
+      <p id="certificateAdminMsg" role="status"></p>
+      <h3>जारी प्रमाण-पत्र</h3>
+      <div id="adminCertificates"></div>
+    </div>
 
   </section>
 
