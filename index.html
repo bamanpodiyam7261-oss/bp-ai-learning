@@ -30,7 +30,16 @@
 .bp-record-wide{grid-column:1/-1}.bp-record-grid textarea{min-height:72px}
 .bp-record-panel,.bp-record-grid{min-width:0}.bp-record-table{width:100%;overflow-x:auto;display:block}.bp-record-card{padding:12px;margin:8px 0;border:1px solid #d5dbe5;border-radius:12px;overflow-wrap:anywhere}
 @media(max-width:640px){.bp-record-grid{grid-template-columns:1fr}.bp-record-wide{grid-column:auto}.bp-record-panel{padding:12px!important}.bp-record-table table{min-width:560px}}
-</style></head>
+</style>
+<style>
+.bp-helpdesk-panel{max-width:920px;margin:24px auto;padding:clamp(14px,3vw,24px)}
+.bp-helpdesk-note{padding:12px 14px;border-radius:12px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.28);margin:12px 0;font-size:.94rem;line-height:1.5}
+.bp-helpdesk-messages{min-height:180px;max-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px;margin:14px 0;border:1px solid rgba(130,145,170,.28);border-radius:14px}
+.bp-helpdesk-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.bp-helpdesk-form textarea{width:100%;min-width:0;resize:vertical}
+@media(max-width:600px){.bp-helpdesk-form{grid-template-columns:1fr}.bp-helpdesk-form button{width:100%}}
+</style>
+</head>
 
 <body>
 
@@ -70,6 +79,7 @@
       <a href="#bpScriptEditor">AI Script Editor</a>
       <a href="#bp3dStudio">AI Speaking Studio</a>
       <a href="#courses">Courses</a>
+      <a href="#bpStudentHelpDesk">AI Help Desk</a>
     </nav>
 
     <div class="hero">
@@ -124,6 +134,26 @@
           <button class="primary">Send</button>
         </form>
       </div>
+    </section>
+
+    <!-- STUDENT AI HELP DESK -->
+    <section id="bpStudentHelpDesk" class="section adminform bp-helpdesk-panel">
+      <span class="eyebrow">STUDENT SUPPORT CENTER</span>
+      <h2>🛟 BP AI Help Desk</h2>
+      <p>Login, course, Quiz, certificate और वेबसाइट इस्तेमाल करने में AI से सहायता लें।</p>
+      <div class="bp-helpdesk-note">🔒 अपनी सुरक्षा के लिए Password, OTP या API Key चैट में कभी न लिखें। AI आपके निजी रिकॉर्ड में बदलाव नहीं कर सकता।</div>
+      <label for="bpHelpDeskLanguage">जवाब की भाषा</label>
+      <select id="bpHelpDeskLanguage">
+        <option>Hindi</option><option>English</option><option>Telugu</option><option>Gondi</option><option>Marathi</option><option>Odia</option><option>Sanskrit</option><option>Russian</option><option>Chinese</option>
+      </select>
+      <div id="bpHelpDeskMessages" class="messages bp-helpdesk-messages" aria-live="polite">
+        <div class="bubble bot">नमस्ते! मैं BP AI Help Desk हूँ। बताइए, आपको किस समस्या में सहायता चाहिए?</div>
+      </div>
+      <form id="bpHelpDeskForm" class="bp-helpdesk-form">
+        <textarea id="bpHelpDeskInput" maxlength="4000" rows="2" placeholder="अपनी समस्या लिखें… जैसे: Quiz कहाँ मिलेगा?" required></textarea>
+        <button id="bpHelpDeskSend" class="primary" type="submit">AI से सहायता लें</button>
+      </form>
+      <p id="bpHelpDeskStatus" role="status" aria-live="polite">AI सहायता के लिए अपना सवाल लिखें।</p>
     </section>
 
     <!-- FUTURE-STYLE VIRTUAL CLASSROOM -->
