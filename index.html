@@ -263,7 +263,7 @@
         <h2 id="bpDidTeacherTitle">AI Video Teacher</h2>
         <p>Student Login के बाद AI Teacher widget उपलब्ध होगा। Logout करने पर यह बंद हो जाएगा।</p>
       </div>
-      <p id="bpDidTeacherStatus" role="status" aria-live="polite">Student Login करने पर AI Teacher लोड होगा।</p>
+      <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Student Login करने पर AI Teacher लोड होगा।</p>
     </section>
 
   </section>
@@ -408,12 +408,18 @@
 (() => {
   "use strict";
 
-  const AGENT_IDS = {
-    girl: "v2_agt_bTyzDVEP",
-    man: "v2_agt_j3UegjZ"
+  const TEACHERS = {
+    girl: {
+      name: "BP AI Girl Teacher",
+      agentId: "v2_agt_rJc0Pekc",
+      clientKey: "ck_Lror_K6YFae91-41wVhbA"
+    },
+    man: {
+      name: "BP AI Man Teacher",
+      agentId: "v2_agt_j3UegjZC",
+      clientKey: "ck_GDpf1jHLw_uvAI4v7IWyH"
+    }
   };
-  // D-ID Dashboard से नया public Client Key डालें. Private API Secret यहाँ न डालें.
-  const DID_CLIENT_KEY = "PASTE_YOUR_NEW_DID_CLIENT_KEY_HERE";
 
   let didScript = null;
   let loadTimer = null;
@@ -431,6 +437,8 @@
 
   function setStatus(message) {
     if (status) status.textContent = message;
+    const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
+    if (sectionStatus) sectionStatus.textContent = message;
   }
 
   function removeDidWidget() {
@@ -448,17 +456,15 @@
   }
 
   function loadDidWidget() {
-    if (!isStudentDashboardVisible()) return;
-    if (didScript) return;
+    if (!isStudentDashboardVisible() || didScript) return;
 
-    if (!DID_CLIENT_KEY || DID_CLIENT_KEY === "PASTE_YOUR_NEW_DID_CLIENT_KEY_HERE") {
-      setStatus("D-ID Client Key सेट नहीं है। index.html में नया public Client Key डालें।");
+    const teacher = TEACHERS[selectedTeacher];
+    if (!teacher || !teacher.agentId) {
+      setStatus("चुना हुआ AI Teacher उपलब्ध नहीं है।");
       return;
     }
-
-    const agentId = AGENT_IDS[selectedTeacher];
-    if (!agentId) {
-      setStatus("चुना हुआ AI Teacher उपलब्ध नहीं है।");
+    if (!teacher.clientKey || teacher.clientKey.includes("PASTE_")) {
+      setStatus(teacher.name + " की Public Client Key अभी index.html में डालनी बाकी है।");
       return;
     }
 
@@ -467,31 +473,29 @@
     didScript.src = "https://agent.d-id.com/v2/index.js";
     didScript.dataset.bpDid = "student-teacher";
     didScript.setAttribute("data-mode", "fabio");
-    didScript.setAttribute("data-client-key", DID_CLIENT_KEY);
-    didScript.setAttribute("data-agent-id", agentId);
+    didScript.setAttribute("data-client-key", teacher.clientKey);
+    didScript.setAttribute("data-agent-id", teacher.agentId);
     didScript.setAttribute("data-name", "did-agent");
     didScript.setAttribute("data-monitor", "true");
     didScript.setAttribute("data-light-mode", "false");
     didScript.setAttribute("data-orientation", "horizontal");
     didScript.setAttribute("data-position", "right");
     didScript.setAttribute("data-open-mode", "expanded");
-    didScript.onload = () => {
-      setStatus((selectedTeacher === "girl" ? "AI Girl Teacher" : "AI Man Teacher") + " का D-ID floating widget लोड हो रहा है।");
-    };
+    didScript.onload = () => setStatus(teacher.name + " का D-ID widget लोड हो रहा है।");
     didScript.onerror = () => {
-      setStatus("D-ID Teacher लोड नहीं हुआ। Client Key और Allowed Domain जाँचें।");
+      setStatus("D-ID Teacher लोड नहीं हुआ। Agent ID, Public Client Key और Allowed Domain जाँचें।");
       didScript = null;
     };
     document.body.appendChild(didScript);
   }
 
-  function changeTeacher(teacher) {
-    if (!AGENT_IDS[teacher]) return;
-    selectedTeacher = teacher;
+  function changeTeacher(teacherName) {
+    if (!TEACHERS[teacherName]) return;
+    selectedTeacher = teacherName;
     if (!isStudentDashboardVisible()) return;
     removeDidWidget();
-    setStatus((teacher === "girl" ? "AI Girl Teacher" : "AI Man Teacher") + " चुने गए हैं। Widget बदल रहा है...");
-    loadTimer = setTimeout(loadDidWidget, 400);
+    setStatus(TEACHERS[teacherName].name + " चुने गए हैं। Widget बदला जा रहा है...");
+    loadTimer = setTimeout(loadDidWidget, 500);
   }
 
   window.addEventListener("bp:did-teacher-change", event => {
@@ -503,7 +507,7 @@
     if (visible === lastStudentState) return;
     lastStudentState = visible;
     if (visible) {
-      loadTimer = setTimeout(loadDidWidget, 250);
+      loadTimer = setTimeout(loadDidWidget, 300);
     } else {
       removeDidWidget();
       setStatus("AI Teacher बंद है। Student Dashboard में Login करें।");
