@@ -71,6 +71,56 @@ CREATE TABLE IF NOT EXISTS password_resets (
   attempts INTEGER NOT NULL DEFAULT 0,
   last_sent_at INTEGER NOT NULL
 );
+
+
+CREATE TABLE IF NOT EXISTS quizzes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  published INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(course_id) REFERENCES courses(id)
+);
+CREATE TABLE IF NOT EXISTS quiz_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  option_a TEXT NOT NULL,
+  option_b TEXT NOT NULL,
+  option_c TEXT NOT NULL,
+  option_d TEXT NOT NULL,
+  correct_option TEXT NOT NULL CHECK(correct_option IN ('A','B','C','D')),
+  points INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY(quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS quiz_attempts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  quiz_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  total_marks INTEGER NOT NULL,
+  obtained_marks INTEGER NOT NULL,
+  percentage REAL NOT NULL,
+  answers_json TEXT NOT NULL DEFAULT '{}',
+  submitted_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(quiz_id) REFERENCES quizzes(id),
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS certificates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  certificate_code TEXT UNIQUE NOT NULL,
+  user_id INTEGER NOT NULL,
+  course_id INTEGER NOT NULL,
+  percentage REAL NOT NULL,
+  grade TEXT NOT NULL,
+  issued_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  status TEXT NOT NULL DEFAULT 'valid',
+  UNIQUE(user_id, course_id),
+  FOREIGN KEY(user_id) REFERENCES users(id),
+  FOREIGN KEY(course_id) REFERENCES courses(id)
+);
 `);
 
 // --------------------
@@ -147,58 +197,6 @@ const aiLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: "AI Tutor पर बहुत अधिक अनुरोध हुए हैं। एक मिनट बाद फिर कोशिश करें।" }
 });
-
-// --------------------
-// GEMINI API RETRY HELPER
-// --------------------
-// Retries temporary overload, rate-limit, server and network failures.
-// Permanent client errors (for example invalid API key) are not retried.
-async function geminiRequestWithRetry(apiUrl, apiKey, requestBody, timeoutMs = 30000) {
-  const maxAttempts = 3;
-  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
-  let lastError;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const response = await fetch(apiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
-        },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal
-      });
-      const data = await response.json().catch(() => ({}));
-
-      if (response.ok || !retryableStatuses.has(response.status) || attempt === maxAttempts) {
-        return { response, data, attempts: attempt };
-      }
-
-      const retryAfter = Number(response.headers.get("retry-after"));
-      const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0
-        ? Math.min(retryAfter * 1000, 5000)
-        : 0;
-      const backoffMs = Math.min(1000 * (2 ** (attempt - 1)), 4000);
-      const delayMs = Math.max(retryAfterMs, backoffMs + Math.floor(Math.random() * 250));
-      console.warn(`Gemini temporary HTTP ${response.status}; retry ${attempt + 1}/${maxAttempts} in ${delayMs}ms.`);
-      await new Promise(resolve => setTimeout(resolve, delayMs));
-    } catch (error) {
-      lastError = error;
-      if (attempt === maxAttempts) throw error;
-      const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 4000) + Math.floor(Math.random() * 250);
-      console.warn(`Gemini network/timeout error; retry ${attempt + 1}/${maxAttempts} in ${delayMs}ms: ${error.message}`);
-      await new Promise(resolve => setTimeout(resolve, delayMs));
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
-  throw lastError || new Error("Gemini request failed after retries");
-}
 
 // --------------------
 // DEFAULT COURSES
@@ -684,6 +682,95 @@ app.get("/api/progress", auth, (req, res) => {
 });
 
 // --------------------
+// DIGITAL CERTIFICATES (40%+ AND COURSE COMPLETED)
+// Percentage is entered by Admin after assessment; it is not guessed from lesson completion.
+// --------------------
+function certificateGrade(percentage) {
+  if (percentage >= 90) return "Excellence";
+  if (percentage >= 80) return "Distinction";
+  if (percentage >= 70) return "First Class";
+  if (percentage >= 60) return "Second Class";
+  return "Completion";
+}
+
+app.get("/api/certificates", auth, (req, res) => {
+  const rows = db.prepare(`
+    SELECT ce.certificate_code, ce.percentage, ce.grade, ce.issued_at,
+           ce.status, c.title AS course_title, u.name AS student_name
+    FROM certificates ce
+    JOIN courses c ON c.id = ce.course_id
+    JOIN users u ON u.id = ce.user_id
+    WHERE ce.user_id = ? AND ce.status = 'valid'
+    ORDER BY ce.id DESC
+  `).all(req.user.id);
+  return res.json(rows);
+});
+
+app.get("/api/admin/certificates", auth, admin, (req, res) => {
+  const rows = db.prepare(`
+    SELECT ce.id, ce.certificate_code, ce.percentage, ce.grade, ce.issued_at,
+           ce.status, ce.user_id, ce.course_id,
+           u.name AS student_name, u.email, c.title AS course_title
+    FROM certificates ce
+    JOIN users u ON u.id = ce.user_id
+    JOIN courses c ON c.id = ce.course_id
+    ORDER BY ce.id DESC LIMIT 500
+  `).all();
+  return res.json(rows);
+});
+
+app.post("/api/admin/certificates", auth, admin, (req, res) => {
+  const userId = validId(req.body?.userId);
+  const courseId = validId(req.body?.courseId);
+  if (!userId || !courseId) {
+    return res.status(400).json({ error: "विद्यार्थी और कोर्स चुनें।" });
+  }
+  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student'").get(userId);
+  const course = db.prepare("SELECT id, title FROM courses WHERE id = ?").get(courseId);
+  if (!student || !course) return res.status(404).json({ error: "विद्यार्थी या कोर्स नहीं मिला।" });
+  const progress = db.prepare("SELECT completed FROM progress WHERE user_id = ? AND course_id = ?").get(userId, courseId);
+  if (!progress || progress.completed !== 1) {
+    return res.status(400).json({ error: "प्रमाण-पत्र के लिए विद्यार्थी को पहले यह कोर्स पूरा करना होगा।" });
+  }
+  const quizScores = db.prepare(`
+    SELECT qa.quiz_id, qa.total_marks, qa.obtained_marks
+    FROM quiz_attempts qa
+    JOIN (SELECT quiz_id, MAX(id) AS latest_id FROM quiz_attempts WHERE user_id = ? GROUP BY quiz_id) latest
+      ON latest.latest_id = qa.id
+    JOIN quizzes q ON q.id = qa.quiz_id
+    WHERE q.course_id = ?
+  `).all(userId, courseId);
+  const totalMarks = quizScores.reduce((sum, row) => sum + row.total_marks, 0);
+  const obtainedMarks = quizScores.reduce((sum, row) => sum + row.obtained_marks, 0);
+  if (!totalMarks) return res.status(400).json({ error: "इस कोर्स का Quiz पूरा करके Submit करना जरूरी है।" });
+  const percentage = Math.round((obtainedMarks / totalMarks) * 10000) / 100;
+  if (percentage < 40) return res.status(400).json({ error: `Quiz में ${percentage}% अंक हैं। प्रमाण-पत्र के लिए न्यूनतम 40% जरूरी हैं।` });
+  const grade = certificateGrade(percentage);
+  const code = `BP-${new Date().getFullYear()}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+  try {
+    const info = db.prepare(`
+      INSERT INTO certificates (certificate_code, user_id, course_id, percentage, grade)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(code, userId, courseId, percentage, grade);
+    return res.status(201).json({ ok: true, id: info.lastInsertRowid, certificateCode: code, grade });
+  } catch (error) {
+    if (String(error.code || "").includes("SQLITE_CONSTRAINT")) {
+      return res.status(409).json({ error: "इस विद्यार्थी के लिए इस कोर्स का प्रमाण-पत्र पहले से जारी है।" });
+    }
+    console.error("Certificate issue error:", error.message);
+    return res.status(500).json({ error: "प्रमाण-पत्र जारी नहीं हो सका।" });
+  }
+});
+
+app.post("/api/admin/certificates/:id/revoke", auth, admin, (req, res) => {
+  const id = validId(req.params.id);
+  if (!id) return res.status(400).json({ error: "गलत Certificate ID" });
+  const result = db.prepare("UPDATE certificates SET status = 'revoked' WHERE id = ? AND status = 'valid'").run(id);
+  if (!result.changes) return res.status(404).json({ error: "सक्रिय प्रमाण-पत्र नहीं मिला।" });
+  return res.json({ ok: true });
+});
+
+// --------------------
 // GEMINI AI TUTOR
 // --------------------
 
@@ -744,28 +831,40 @@ app.post("/api/ai/chat", auth, aiLimiter, async (req, res) => {
     const apiUrl =
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-    const { response, data, attempts } = await geminiRequestWithRetry(
-      apiUrl,
-      apiKey,
-      {
-        systemInstruction: {
-          parts: [{
-            text:
-              "You are BP AI Learning's patient and friendly tutor. " +
-              "Explain clearly at beginner level. Reply in " +
-              language +
-              " unless the user asks otherwise. Use simple language. " + modeInstruction
-          }]
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+
+    let response;
+    try {
+      response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
         },
-        contents,
-        generationConfig: {
-          temperature: 0.6,
-          maxOutputTokens: 2048
-        }
-      },
-      30000
-    );
-    if (attempts > 1) console.log(`Gemini Tutor succeeded after ${attempts} attempts.`);
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text:
+                "You are BP AI Learning's patient and friendly tutor. " +
+                "Explain clearly at beginner level. Reply in " +
+                language +
+                " unless the user asks otherwise. Use simple language. " + modeInstruction
+            }]
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.6,
+            maxOutputTokens: 2048
+          }
+        }),
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
       console.error("Gemini API Error:", data.error?.message || response.status);
@@ -807,18 +906,20 @@ app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
   if (!apiKey) return res.status(503).json({ error: "Gemini API Key सेट नहीं है। Render Environment जाँचें।" });
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const { response, data, attempts } = await geminiRequestWithRetry(
-      apiUrl,
-      apiKey,
-      {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
         systemInstruction: { parts: [{ text: `You are BP AI Learning Script Studio. Create an original, well-structured ${type} in ${language}. Use a suitable title, clear sections and beginner-friendly language. Return only the finished script.` }] },
         contents: [{ role: "user", parts: [{ text: `Create a ${type} about: ${topic}` }] }],
         generationConfig: { temperature: 0.7, maxOutputTokens: 2500 }
-      },
-      30000
-    );
-    if (attempts > 1) console.log(`Gemini Script succeeded after ${attempts} attempts.`);
+      }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       console.error("Gemini Script Error:", data.error?.message || response.status);
       return res.status(502).json({ error: "AI Script नहीं बन पाई। थोड़ी देर बाद कोशिश करें।" });
@@ -829,7 +930,7 @@ app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
   } catch (error) {
     console.error("Gemini Script Error:", error.message);
     return res.status(502).json({ error: "AI सेवा से जवाब नहीं मिला।" });
-  }
+  } finally { clearTimeout(timeout); }
 });
 
 // --------------------
@@ -876,20 +977,22 @@ app.post("/api/ai/pronunciation", auth, aiLimiter, async (req, res) => {
   const model = process.env.GEMINI_AUDIO_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const prompt = `You are a careful language pronunciation coach. Listen to the attached learner audio. Target language: ${language}. ${expectedText ? `Expected sentence: ${expectedText}.` : "If no expected sentence is provided, transcribe what the learner said."} Return feedback in Hindi with: transcript, clarity score from 0-100 (approximate, not a certified phonetic measurement), words/sounds that may need practice, and 2-3 specific improvement tips. If audio is unclear, say so and do not invent a score. Distinguish accent variation from actual pronunciation errors. Keep feedback supportive.`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const { response, data, attempts } = await geminiRequestWithRetry(
-      apiUrl,
-      apiKey,
-      {
+    const response = await fetch(apiUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
         contents: [{ role: "user", parts: [
           { text: prompt },
           { inlineData: { mimeType: mimeType.split(";")[0], data: audioBase64 } }
         ] }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
-      },
-      45000
-    );
-    if (attempts > 1) console.log(`Gemini Pronunciation succeeded after ${attempts} attempts.`);
+      }),
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       console.error("Gemini pronunciation error:", data.error?.message || response.status);
       return res.status(502).json({ error: "Audio का विश्लेषण नहीं हो सका। छोटी recording करके फिर कोशिश करें।" });
@@ -900,7 +1003,7 @@ app.post("/api/ai/pronunciation", auth, aiLimiter, async (req, res) => {
   } catch (error) {
     console.error("Pronunciation analysis failed:", error.message);
     return res.status(502).json({ error: "Audio analysis सेवा से जवाब नहीं मिला।" });
-  }
+  } finally { clearTimeout(timeout); }
 });
 
 // --------------------
@@ -987,6 +1090,132 @@ app.get("/api/admin/users", auth, admin, (req, res) => {
   `).all();
 
   return res.json(users);
+});
+
+// --------------------
+// QUIZ SYSTEM: ADMIN + AI + STUDENT
+// --------------------
+function normalizeQuizQuestions(input) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 50) return null;
+  const questions = [];
+  for (const [index, item] of input.entries()) {
+    const q = String(item?.question || '').trim().slice(0, 1000);
+    const options = ['A','B','C','D'].map(k => String(item?.['option_' + k.toLowerCase()] ?? item?.options?.[k] ?? '').trim().slice(0, 500));
+    const correct = String(item?.correct_option || item?.correct || '').toUpperCase();
+    const points = Math.max(1, Math.min(20, Number(item?.points) || 1));
+    if (!q || options.some(x => !x) || !['A','B','C','D'].includes(correct)) return null;
+    questions.push({ question:q, option_a:options[0], option_b:options[1], option_c:options[2], option_d:options[3], correct_option:correct, points, sort_order:index });
+  }
+  return questions;
+}
+
+app.get('/api/quizzes', auth, (req, res) => {
+  if (req.user.role !== 'student') return res.status(403).json({ error:'केवल Student Quiz देख सकते हैं।' });
+  const rows = db.prepare(`SELECT q.id, q.title, q.description, q.course_id, c.title AS course_title,
+    (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS question_count,
+    (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id=q.id AND qa.user_id=?) AS attempts
+    FROM quizzes q JOIN courses c ON c.id=q.course_id WHERE q.published=1 AND c.published=1 ORDER BY q.id DESC`).all(req.user.id);
+  res.json(rows);
+});
+
+app.get('/api/quizzes/:id', auth, (req, res) => {
+  if (req.user.role !== 'student') return res.status(403).json({ error:'केवल Student Quiz दे सकते हैं।' });
+  const id = validId(req.params.id);
+  const quiz = db.prepare(`SELECT q.id,q.title,q.description,q.course_id,c.title AS course_title FROM quizzes q JOIN courses c ON c.id=q.course_id WHERE q.id=? AND q.published=1 AND c.published=1`).get(id);
+  if (!quiz) return res.status(404).json({ error:'Quiz नहीं मिला।' });
+  const questions = db.prepare('SELECT id,question,option_a,option_b,option_c,option_d,points FROM quiz_questions WHERE quiz_id=? ORDER BY sort_order,id').all(id);
+  res.json({ ...quiz, questions });
+});
+
+app.post('/api/quizzes/:id/submit', auth, (req, res) => {
+  if (req.user.role !== 'student') return res.status(403).json({ error:'केवल Student Quiz Submit कर सकते हैं।' });
+  const id = validId(req.params.id);
+  const quiz = db.prepare('SELECT id FROM quizzes WHERE id=? AND published=1').get(id);
+  if (!quiz) return res.status(404).json({ error:'Quiz उपलब्ध नहीं है।' });
+  const questions = db.prepare('SELECT id,correct_option,points FROM quiz_questions WHERE quiz_id=?').all(id);
+  if (!questions.length) return res.status(400).json({ error:'इस Quiz में प्रश्न नहीं हैं।' });
+  const answers = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
+  let total = 0, obtained = 0;
+  for (const q of questions) {
+    total += q.points;
+    if (String(answers[q.id] || '').toUpperCase() === q.correct_option) obtained += q.points;
+  }
+  const percentage = Math.round((obtained / total) * 10000) / 100;
+  const result = db.prepare('INSERT INTO quiz_attempts (quiz_id,user_id,total_marks,obtained_marks,percentage,answers_json) VALUES (?,?,?,?,?,?)')
+    .run(id, req.user.id, total, obtained, percentage, JSON.stringify(answers));
+  res.status(201).json({ ok:true, attemptId:result.lastInsertRowid, totalMarks:total, obtainedMarks:obtained, percentage });
+});
+
+app.get('/api/quiz-results', auth, (req, res) => {
+  if (req.user.role !== 'student') return res.status(403).json({ error:'केवल Student अपने परिणाम देख सकते हैं।' });
+  res.json(db.prepare(`SELECT qa.id,qa.total_marks,qa.obtained_marks,qa.percentage,qa.submitted_at,q.title AS quiz_title,c.title AS course_title
+    FROM quiz_attempts qa JOIN quizzes q ON q.id=qa.quiz_id JOIN courses c ON c.id=q.course_id
+    WHERE qa.user_id=? ORDER BY qa.id DESC LIMIT 100`).all(req.user.id));
+});
+
+app.get('/api/admin/quizzes', auth, admin, (req, res) => {
+  res.json(db.prepare(`SELECT q.id,q.title,q.course_id,q.published,q.created_at,c.title AS course_title,
+    (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id=q.id) AS question_count
+    FROM quizzes q JOIN courses c ON c.id=q.course_id ORDER BY q.id DESC`).all());
+});
+
+app.post('/api/admin/quizzes', auth, admin, (req, res) => {
+  const courseId = validId(req.body?.courseId);
+  const title = String(req.body?.title || '').trim().slice(0,120);
+  const questions = normalizeQuizQuestions(req.body?.questions);
+  if (!courseId || !title || !questions) return res.status(400).json({ error:'कोर्स, Quiz का नाम और सही प्रश्न/चार विकल्प/उत्तर दर्ज करें।' });
+  if (!db.prepare('SELECT id FROM courses WHERE id=?').get(courseId)) return res.status(404).json({ error:'कोर्स नहीं मिला।' });
+  const create = db.transaction(() => {
+    const quizId = db.prepare('INSERT INTO quizzes (course_id,title,description,published) VALUES (?,?,?,1)').run(courseId,title,String(req.body?.description||'').slice(0,500)).lastInsertRowid;
+    const insert = db.prepare('INSERT INTO quiz_questions (quiz_id,question,option_a,option_b,option_c,option_d,correct_option,points,sort_order) VALUES (?,?,?,?,?,?,?,?,?)');
+    for (const q of questions) insert.run(quizId,q.question,q.option_a,q.option_b,q.option_c,q.option_d,q.correct_option,q.points,q.sort_order);
+    return quizId;
+  });
+  res.status(201).json({ ok:true, quizId:create(), questionCount:questions.length });
+});
+
+app.post('/api/admin/quizzes/ai-generate', auth, admin, async (req, res) => {
+  const courseId = validId(req.body?.courseId);
+  const title = String(req.body?.title || '').trim().slice(0,120);
+  const count = Math.max(3, Math.min(20, Number(req.body?.count) || 5));
+  const course = db.prepare('SELECT id,title,description,content,language FROM courses WHERE id=?').get(courseId);
+  if (!course || !title) return res.status(400).json({ error:'कोर्स और Quiz का नाम चुनें।' });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error:'AI Quiz के लिए Render में GEMINI_API_KEY सेट करें।' });
+  try {
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const prompt = `Create exactly ${count} multiple-choice questions for this course. Return ONLY valid JSON array, no markdown. Each object: {"question":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_option":"A|B|C|D","points":1}. Language: ${course.language || 'Hindi'}. Course: ${course.title}. Description: ${course.description}. Lesson content: ${String(course.content||'').slice(0,7000)}. Questions must be factual and based on course material; use general course knowledge if content is short.`;
+    let response;
+    for (let attempt=0; attempt<3; attempt++) {
+      response = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.4,responseMimeType:'application/json'}})});
+      if (response.ok || ![429,500,502,503,504].includes(response.status) || attempt===2) break;
+      await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
+    }
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) return res.status(502).json({ error:data.error?.message || 'AI Quiz नहीं बन पाया।' });
+    const raw = data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('') || '';
+    const parsed = JSON.parse(raw.replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+    const questions = normalizeQuizQuestions(parsed);
+    if (!questions || questions.length !== count) return res.status(502).json({ error:'AI ने सही प्रश्न तैयार नहीं किए। दोबारा प्रयास करें।' });
+    const create = db.transaction(() => {
+      const quizId = db.prepare('INSERT INTO quizzes (course_id,title,description,published) VALUES (?,?,?,1)').run(courseId,title,'AI द्वारा तैयार किया गया Quiz').lastInsertRowid;
+      const insert = db.prepare('INSERT INTO quiz_questions (quiz_id,question,option_a,option_b,option_c,option_d,correct_option,points,sort_order) VALUES (?,?,?,?,?,?,?,?,?)');
+      for (const q of questions) insert.run(quizId,q.question,q.option_a,q.option_b,q.option_c,q.option_d,q.correct_option,q.points,q.sort_order);
+      return quizId;
+    });
+    res.status(201).json({ok:true,quizId:create(),questionCount:questions.length});
+  } catch (error) {
+    console.error('AI Quiz error:',error.message);
+    res.status(502).json({error:'AI Quiz तैयार नहीं हो पाया। कृपया फिर कोशिश करें।'});
+  }
+});
+
+app.get('/api/admin/quiz-results', auth, admin, (req, res) => {
+  res.json(db.prepare(`SELECT qa.id,qa.total_marks,qa.obtained_marks,qa.percentage,qa.submitted_at,
+    u.name AS student_name,u.email,q.title AS quiz_title,c.title AS course_title
+    FROM quiz_attempts qa JOIN users u ON u.id=qa.user_id JOIN quizzes q ON q.id=qa.quiz_id JOIN courses c ON c.id=q.course_id
+    ORDER BY qa.id DESC LIMIT 500`).all());
 });
 
 // --------------------
