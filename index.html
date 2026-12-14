@@ -13,6 +13,12 @@
 
   <!-- Three.js for 3D Studio -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<style>
+.bp-did-launch-controls{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:18px 0 8px}
+#bpDidLaunchBtn{min-height:48px;padding:12px 22px;border-radius:14px;font-weight:700}
+#bpDidTeacherSectionStatus{margin:0;line-height:1.5}
+</style>
 </head>
 
 <body>
@@ -261,9 +267,12 @@
       <div class="bp-feature-heading">
         <span class="eyebrow">LIVE AI TEACHER</span>
         <h2 id="bpDidTeacherTitle">AI Video Teacher</h2>
-        <p>Student Login के बाद AI Teacher widget उपलब्ध होगा। Logout करने पर यह बंद हो जाएगा।</p>
+        <p>पहले Girl या Man Teacher चुनें, फिर नीचे दिए बटन से वीडियो टीचर चालू करें। Logout करने पर यह बंद हो जाएगा।</p>
       </div>
-      <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Student Login करने पर AI Teacher लोड होगा।</p>
+      <div class="bp-did-launch-controls">
+        <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
+        <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">AI Teacher अभी बंद है। चालू करने के लिए बटन दबाएँ।</p>
+      </div>
     </section>
 
   </section>
@@ -403,7 +412,7 @@
 <script src="/app.js"></script>
 
 
-<!-- D-ID AI Teacher loader: loads the selected Agent only in Student Dashboard -->
+<!-- D-ID AI Teacher: manual launch, student-only, cleaned up on logout -->
 <script>
 (() => {
   "use strict";
@@ -422,49 +431,52 @@
   };
 
   let didScript = null;
-  let loadTimer = null;
   let selectedTeacher = "girl";
-  let lastStudentState = null;
-
+  let widgetActive = false;
   const studentDashboard = document.getElementById("studentDashboard");
-  const status = document.getElementById("bpDidTeacherStatus");
+  const appMain = document.getElementById("appMain");
+  const launchBtn = document.getElementById("bpDidLaunchBtn");
+  const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
 
-  function isStudentDashboardVisible() {
+  function isStudentLoggedIn() {
     return !!studentDashboard &&
       !studentDashboard.classList.contains("hidden") &&
-      !document.getElementById("appMain")?.classList.contains("hidden");
+      !!appMain && !appMain.classList.contains("hidden");
   }
 
   function setStatus(message) {
-    if (status) status.textContent = message;
-    const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
     if (sectionStatus) sectionStatus.textContent = message;
+    const smallStatus = document.getElementById("bpDidTeacherStatus");
+    if (smallStatus) smallStatus.textContent = message;
+  }
+
+  function updateButton() {
+    if (!launchBtn) return;
+    launchBtn.textContent = widgetActive ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें";
+    launchBtn.setAttribute("aria-pressed", widgetActive ? "true" : "false");
   }
 
   function removeDidWidget() {
-    if (loadTimer) {
-      clearTimeout(loadTimer);
-      loadTimer = null;
-    }
     if (didScript) {
       didScript.remove();
       didScript = null;
     }
-    document.querySelectorAll(
-      'did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]'
-    ).forEach(element => element.remove());
+    document.querySelectorAll('did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]')
+      .forEach(element => element.remove());
+    widgetActive = false;
+    updateButton();
   }
 
   function loadDidWidget() {
-    if (!isStudentDashboardVisible() || didScript) return;
-
-    const teacher = TEACHERS[selectedTeacher];
-    if (!teacher || !teacher.agentId) {
-      setStatus("चुना हुआ AI Teacher उपलब्ध नहीं है।");
+    if (!isStudentLoggedIn()) {
+      setStatus("AI Teacher चलाने के लिए Student Login करें।");
       return;
     }
-    if (!teacher.clientKey || teacher.clientKey.includes("PASTE_")) {
-      setStatus(teacher.name + " की Public Client Key अभी index.html में डालनी बाकी है।");
+    if (didScript || widgetActive) return;
+
+    const teacher = TEACHERS[selectedTeacher];
+    if (!teacher || !teacher.agentId || !teacher.clientKey || teacher.clientKey.includes("PASTE_")) {
+      setStatus("इस Teacher की Agent ID या Public Client Key जाँचें।");
       return;
     }
 
@@ -481,53 +493,70 @@
     didScript.setAttribute("data-orientation", "horizontal");
     didScript.setAttribute("data-position", "right");
     didScript.setAttribute("data-open-mode", "expanded");
-    didScript.onload = () => setStatus(teacher.name + " का D-ID widget लोड हो रहा है।");
+    didScript.onload = () => {
+      widgetActive = true;
+      updateButton();
+      setStatus(teacher.name + " चालू है। बंद करने के लिए बटन दबाएँ।");
+    };
     didScript.onerror = () => {
-      setStatus("D-ID Teacher लोड नहीं हुआ। Agent ID, Public Client Key और Allowed Domain जाँचें।");
       didScript = null;
+      widgetActive = false;
+      updateButton();
+      setStatus("D-ID लोड नहीं हुआ। Agent ID, Client Key और Allowed Domain जाँचें।");
     };
     document.body.appendChild(didScript);
+    setStatus(teacher.name + " लोड हो रहा है...");
   }
 
-  function changeTeacher(teacherName) {
-    if (!TEACHERS[teacherName]) return;
-    selectedTeacher = teacherName;
-    if (!isStudentDashboardVisible()) return;
-    removeDidWidget();
-    setStatus(TEACHERS[teacherName].name + " चुने गए हैं। Widget बदला जा रहा है...");
-    loadTimer = setTimeout(loadDidWidget, 500);
+  function toggleDidWidget() {
+    if (!isStudentLoggedIn()) {
+      setStatus("AI Teacher चलाने के लिए Student Login करें।");
+      return;
+    }
+    if (didScript || widgetActive) {
+      removeDidWidget();
+      setStatus("AI Teacher बंद कर दिया गया है।");
+    } else {
+      loadDidWidget();
+    }
   }
+
+  if (launchBtn) launchBtn.addEventListener("click", toggleDidWidget);
 
   window.addEventListener("bp:did-teacher-change", event => {
-    changeTeacher(event.detail?.teacher);
+    const nextTeacher = event.detail?.teacher;
+    if (!TEACHERS[nextTeacher]) return;
+    selectedTeacher = nextTeacher;
+    if (didScript || widgetActive) {
+      removeDidWidget();
+      setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं। चालू करने के लिए बटन दबाएँ।");
+    } else {
+      setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं।");
+    }
   });
 
-  function syncDidWidget() {
-    const visible = isStudentDashboardVisible();
-    if (visible === lastStudentState) return;
-    lastStudentState = visible;
-    if (visible) {
-      loadTimer = setTimeout(loadDidWidget, 300);
+  function enforceStudentOnly() {
+    if (!isStudentLoggedIn()) {
+      if (didScript || widgetActive) removeDidWidget();
+      if (launchBtn) launchBtn.disabled = true;
+      setStatus("AI Teacher चलाने के लिए Student Login करें।");
     } else {
-      removeDidWidget();
-      setStatus("AI Teacher बंद है। Student Dashboard में Login करें।");
+      if (launchBtn) launchBtn.disabled = false;
+      if (!widgetActive && !didScript) setStatus("Teacher चुनें और AI Teacher चालू करें।");
     }
   }
 
   if (studentDashboard) {
-    new MutationObserver(syncDidWidget).observe(studentDashboard, {
-      attributes: true,
-      attributeFilter: ["class"]
+    new MutationObserver(enforceStudentOnly).observe(studentDashboard, {
+      attributes: true, attributeFilter: ["class"]
     });
   }
-  const appMain = document.getElementById("appMain");
   if (appMain) {
-    new MutationObserver(syncDidWidget).observe(appMain, {
-      attributes: true,
-      attributeFilter: ["class"]
+    new MutationObserver(enforceStudentOnly).observe(appMain, {
+      attributes: true, attributeFilter: ["class"]
     });
   }
-  syncDidWidget();
+  enforceStudentOnly();
 })();
 </script>
 
