@@ -22,6 +22,36 @@
 .bp-did-teacher-picker button{min-height:46px;padding:10px 16px;border-radius:12px;font-weight:700}
 .bp-did-teacher-picker button[aria-pressed="true"]{outline:2px solid #9b7bff;box-shadow:0 0 14px #7856ff55}
 @media(max-width:480px){.bp-did-teacher-picker button{flex:1 1 130px}}
+
+/* Student login modal: improve spacing and mobile button layout */
+.modal-card #authForm {
+  margin-bottom: 16px;
+}
+.modal-card #authForm #authSubmit {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+.modal-card #switchAuth,
+.modal-card #forgotPasswordBtn,
+.modal-card #backToLogin {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  min-height: 54px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.modal-card #switchAuth { margin-top: 16px; }
+.modal-card #forgotPasswordBtn { margin-top: 12px; }
+.modal-card #forgotForm,
+.modal-card #resetForm { margin-top: 12px; }
+
 </style>
 </head>
 
