@@ -519,6 +519,7 @@
   const girlBtn = document.getElementById("bpDidGirlBtn");
   const manBtn = document.getElementById("bpDidManBtn");
   const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
+  const didTeacherSection = document.getElementById("bpDidTeacherSection");
 
   function isStudentLoggedIn() {
     return !!studentDashboard &&
@@ -640,7 +641,14 @@
   });
 
   function enforceStudentOnly() {
-    if (!isStudentLoggedIn()) {
+    const studentLoggedIn = isStudentLoggedIn();
+
+    // AI Video Teacher section is visible only to students, never to Admin.
+    if (didTeacherSection) {
+      didTeacherSection.classList.toggle("hidden", !studentLoggedIn);
+    }
+
+    if (!studentLoggedIn) {
       if (didScript || widgetActive) removeDidWidget();
       if (launchBtn) launchBtn.disabled = true;
       setStatus("AI Teacher चलाने के लिए Student Login करें।");
