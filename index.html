@@ -255,6 +255,18 @@
 
   </section>
 
+    <!-- D-ID AI TEACHER: available only while Student Dashboard is open -->
+    <section id="bpDidTeacherSection" class="bp-feature-section" aria-labelledby="bpDidTeacherTitle">
+      <div class="bp-feature-heading">
+        <span class="eyebrow">LIVE AI TEACHER</span>
+        <h2 id="bpDidTeacherTitle">AI Video Teacher</h2>
+        <p>Student Login के बाद AI Teacher widget उपलब्ध होगा। Logout करने पर यह बंद हो जाएगा।</p>
+      </div>
+      <p id="bpDidTeacherStatus" role="status" aria-live="polite">Student Login करने पर AI Teacher लोड होगा।</p>
+    </section>
+
+  </section>
+
   <!-- ADMIN DASHBOARD -->
 
   <section id="admin" class="section admin hidden">
@@ -388,17 +400,103 @@
   catch (error) { console.error('LiveKit client could not load', error); }
 </script>
 <script src="/app.js"></script>
-<script type="module"
-  src="https://agent.d-id.com/v2/index.js"
-  data-mode="fabio"
-  data-client-key="ck_6Os8o_iTeg6cOBNGO7lIp"
-  data-agent-id="v2_agt_bTyzDVEP"
-  data-name="did-agent"
-  data-monitor="true"
-  data-light-mode="false"
-  data-orientation="horizontal"
-  data-position="right"
-  data-open-mode="expanded">
+
+
+<!-- D-ID AI Teacher loader: floating widget is loaded only for Student Dashboard -->
+<script>
+(() => {
+  "use strict";
+
+  const STUDENT_AGENT_ID = "v2_agt_bTyzDVEP";
+  // D-ID Dashboard से नया Client Key बनाकर नीचे placeholder की जगह डालें.
+  // Client Key public embed key है; D-ID private API key/secret यहाँ कभी न डालें.
+  const DID_CLIENT_KEY = "PASTE_YOUR_NEW_DID_CLIENT_KEY_HERE";
+
+  let didScript = null;
+  let loadTimer = null;
+  let lastStudentState = null;
+
+  const studentDashboard = document.getElementById("studentDashboard");
+  const status = document.getElementById("bpDidTeacherStatus");
+
+  function isStudentDashboardVisible() {
+    return !!studentDashboard &&
+      !studentDashboard.classList.contains("hidden") &&
+      !document.getElementById("appMain")?.classList.contains("hidden");
+  }
+
+  function removeDidWidget() {
+    if (loadTimer) {
+      clearTimeout(loadTimer);
+      loadTimer = null;
+    }
+    // Remove the vendor script and its generated widget elements on logout.
+    if (didScript) {
+      didScript.remove();
+      didScript = null;
+    }
+    document.querySelectorAll(
+      'did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]'
+    ).forEach(element => element.remove());
+    if (status) status.textContent = "AI Teacher बंद है। Student Dashboard में Login करें।";
+  }
+
+  function loadDidWidget() {
+    if (didScript || document.querySelector('script[data-bp-did="student-teacher"]')) return;
+    if (!DID_CLIENT_KEY || DID_CLIENT_KEY === "PASTE_YOUR_NEW_DID_CLIENT_KEY_HERE") {
+      if (status) status.textContent = "D-ID Client Key सेट नहीं है। index.html में DID_CLIENT_KEY भरें।";
+      return;
+    }
+    didScript = document.createElement("script");
+    didScript.type = "module";
+    didScript.src = "https://agent.d-id.com/v2/index.js";
+    didScript.dataset.bpDid = "student-teacher";
+    didScript.setAttribute("data-mode", "fabio");
+    didScript.setAttribute("data-client-key", DID_CLIENT_KEY);
+    didScript.setAttribute("data-agent-id", STUDENT_AGENT_ID);
+    didScript.setAttribute("data-name", "did-agent");
+    didScript.setAttribute("data-monitor", "true");
+    didScript.setAttribute("data-light-mode", "false");
+    didScript.setAttribute("data-orientation", "horizontal");
+    didScript.setAttribute("data-position", "right");
+    didScript.setAttribute("data-open-mode", "expanded");
+    didScript.onload = () => {
+      if (status) status.textContent = "AI Video Teacher लोड हो रहा है। यह floating widget के रूप में दिखेगा।";
+    };
+    didScript.onerror = () => {
+      if (status) status.textContent = "D-ID Teacher लोड नहीं हुआ। Client Key और allowed domain जाँचें।";
+      didScript = null;
+    };
+    document.body.appendChild(didScript);
+  }
+
+  function syncDidWidget() {
+    const visible = isStudentDashboardVisible();
+    if (visible === lastStudentState) return;
+    lastStudentState = visible;
+    if (visible) {
+      loadTimer = setTimeout(loadDidWidget, 250);
+    } else {
+      removeDidWidget();
+    }
+  }
+
+  if (studentDashboard) {
+    new MutationObserver(syncDidWidget).observe(studentDashboard, {
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+  }
+  const appMain = document.getElementById("appMain");
+  if (appMain) {
+    new MutationObserver(syncDidWidget).observe(appMain, {
+      attributes: true,
+      attributeFilter: ["class"]
+    });
+  }
+  syncDidWidget();
+})();
 </script>
+
 </body>
 </html>
