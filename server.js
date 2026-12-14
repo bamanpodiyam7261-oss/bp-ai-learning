@@ -149,6 +149,58 @@ const aiLimiter = rateLimit({
 });
 
 // --------------------
+// GEMINI API RETRY HELPER
+// --------------------
+// Retries temporary overload, rate-limit, server and network failures.
+// Permanent client errors (for example invalid API key) are not retried.
+async function geminiRequestWithRetry(apiUrl, apiKey, requestBody, timeoutMs = 30000) {
+  const maxAttempts = 3;
+  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
+  let lastError;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok || !retryableStatuses.has(response.status) || attempt === maxAttempts) {
+        return { response, data, attempts: attempt };
+      }
+
+      const retryAfter = Number(response.headers.get("retry-after"));
+      const retryAfterMs = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 5000)
+        : 0;
+      const backoffMs = Math.min(1000 * (2 ** (attempt - 1)), 4000);
+      const delayMs = Math.max(retryAfterMs, backoffMs + Math.floor(Math.random() * 250));
+      console.warn(`Gemini temporary HTTP ${response.status}; retry ${attempt + 1}/${maxAttempts} in ${delayMs}ms.`);
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    } catch (error) {
+      lastError = error;
+      if (attempt === maxAttempts) throw error;
+      const delayMs = Math.min(1000 * (2 ** (attempt - 1)), 4000) + Math.floor(Math.random() * 250);
+      console.warn(`Gemini network/timeout error; retry ${attempt + 1}/${maxAttempts} in ${delayMs}ms: ${error.message}`);
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  throw lastError || new Error("Gemini request failed after retries");
+}
+
+// --------------------
 // DEFAULT COURSES
 // --------------------
 
@@ -692,40 +744,28 @@ app.post("/api/ai/chat", auth, aiLimiter, async (req, res) => {
     const apiUrl =
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
-
-    let response;
-    try {
-      response = await fetch(apiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
+    const { response, data, attempts } = await geminiRequestWithRetry(
+      apiUrl,
+      apiKey,
+      {
+        systemInstruction: {
+          parts: [{
+            text:
+              "You are BP AI Learning's patient and friendly tutor. " +
+              "Explain clearly at beginner level. Reply in " +
+              language +
+              " unless the user asks otherwise. Use simple language. " + modeInstruction
+          }]
         },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text:
-                "You are BP AI Learning's patient and friendly tutor. " +
-                "Explain clearly at beginner level. Reply in " +
-                language +
-                " unless the user asks otherwise. Use simple language. " + modeInstruction
-            }]
-          },
-          contents,
-          generationConfig: {
-            temperature: 0.6,
-            maxOutputTokens: 2048
-          }
-        }),
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    const data = await response.json().catch(() => ({}));
+        contents,
+        generationConfig: {
+          temperature: 0.6,
+          maxOutputTokens: 2048
+        }
+      },
+      30000
+    );
+    if (attempts > 1) console.log(`Gemini Tutor succeeded after ${attempts} attempts.`);
 
     if (!response.ok) {
       console.error("Gemini API Error:", data.error?.message || response.status);
@@ -767,20 +807,18 @@ app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
   if (!apiKey) return res.status(503).json({ error: "Gemini API Key सेट नहीं है। Render Environment जाँचें।" });
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
+    const { response, data, attempts } = await geminiRequestWithRetry(
+      apiUrl,
+      apiKey,
+      {
         systemInstruction: { parts: [{ text: `You are BP AI Learning Script Studio. Create an original, well-structured ${type} in ${language}. Use a suitable title, clear sections and beginner-friendly language. Return only the finished script.` }] },
         contents: [{ role: "user", parts: [{ text: `Create a ${type} about: ${topic}` }] }],
         generationConfig: { temperature: 0.7, maxOutputTokens: 2500 }
-      }),
-      signal: controller.signal
-    });
-    const data = await response.json().catch(() => ({}));
+      },
+      30000
+    );
+    if (attempts > 1) console.log(`Gemini Script succeeded after ${attempts} attempts.`);
     if (!response.ok) {
       console.error("Gemini Script Error:", data.error?.message || response.status);
       return res.status(502).json({ error: "AI Script नहीं बन पाई। थोड़ी देर बाद कोशिश करें।" });
@@ -791,7 +829,7 @@ app.post("/api/ai/script", auth, aiLimiter, async (req, res) => {
   } catch (error) {
     console.error("Gemini Script Error:", error.message);
     return res.status(502).json({ error: "AI सेवा से जवाब नहीं मिला।" });
-  } finally { clearTimeout(timeout); }
+  }
 });
 
 // --------------------
@@ -838,22 +876,20 @@ app.post("/api/ai/pronunciation", auth, aiLimiter, async (req, res) => {
   const model = process.env.GEMINI_AUDIO_MODEL || process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const prompt = `You are a careful language pronunciation coach. Listen to the attached learner audio. Target language: ${language}. ${expectedText ? `Expected sentence: ${expectedText}.` : "If no expected sentence is provided, transcribe what the learner said."} Return feedback in Hindi with: transcript, clarity score from 0-100 (approximate, not a certified phonetic measurement), words/sounds that may need practice, and 2-3 specific improvement tips. If audio is unclear, say so and do not invent a score. Distinguish accent variation from actual pronunciation errors. Keep feedback supportive.`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45000);
   try {
-    const response = await fetch(apiUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
+    const { response, data, attempts } = await geminiRequestWithRetry(
+      apiUrl,
+      apiKey,
+      {
         contents: [{ role: "user", parts: [
           { text: prompt },
           { inlineData: { mimeType: mimeType.split(";")[0], data: audioBase64 } }
         ] }],
         generationConfig: { temperature: 0.2, maxOutputTokens: 1200 }
-      }),
-      signal: controller.signal
-    });
-    const data = await response.json().catch(() => ({}));
+      },
+      45000
+    );
+    if (attempts > 1) console.log(`Gemini Pronunciation succeeded after ${attempts} attempts.`);
     if (!response.ok) {
       console.error("Gemini pronunciation error:", data.error?.message || response.status);
       return res.status(502).json({ error: "Audio का विश्लेषण नहीं हो सका। छोटी recording करके फिर कोशिश करें।" });
@@ -864,7 +900,7 @@ app.post("/api/ai/pronunciation", auth, aiLimiter, async (req, res) => {
   } catch (error) {
     console.error("Pronunciation analysis failed:", error.message);
     return res.status(502).json({ error: "Audio analysis सेवा से जवाब नहीं मिला।" });
-  } finally { clearTimeout(timeout); }
+  }
 });
 
 // --------------------
