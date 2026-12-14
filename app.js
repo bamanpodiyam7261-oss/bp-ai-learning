@@ -1062,8 +1062,8 @@ function selectBPTeacher(type) {
   );
 
   // Tell the D-ID loader in index.html which Agent to display.
-  // The D-ID embed is a separate floating widget; it is not yet
-  // synchronized with the text generated in the Studio chat.
+  // The D-ID floating widget switches to the selected Girl or Man Agent.
+  // Its live conversation is separate from the BP Studio text chat.
   window.dispatchEvent(new CustomEvent("bp:did-teacher-change", {
     detail: { teacher: type }
   }));
