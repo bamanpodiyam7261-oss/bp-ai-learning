@@ -1050,9 +1050,23 @@ function selectBPTeacher(type) {
   setText(
     "manStatus",
     type === "man"
-      ? "Teaching now"
+      ? "Selected"
       : "Ready to teach"
   );
+
+  setText(
+    "girlStatus",
+    type === "girl"
+      ? "Selected"
+      : "Ready to teach"
+  );
+
+  // Tell the D-ID loader in index.html which Agent to display.
+  // The D-ID embed is a separate floating widget; it is not yet
+  // synchronized with the text generated in the Studio chat.
+  window.dispatchEvent(new CustomEvent("bp:did-teacher-change", {
+    detail: { teacher: type }
+  }));
 }
 
 if ($("girlSelectBtn")) {
@@ -1066,6 +1080,9 @@ if ($("manSelectBtn")) {
     selectBPTeacher("man");
   };
 }
+
+// Default to the Girl Teacher when the Student Studio first loads.
+selectBPTeacher("girl");
 
 // ============================================
 // STUDIO CHAT BUBBLE
