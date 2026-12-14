@@ -64,10 +64,6 @@ function openAuth(role = "student") {
 
   syncAuth();
 
-  if ($("authEmail") && !$("authEmail").value) {
-    $("authEmail").value = localStorage.getItem("bp_last_email") || "";
-  }
-
   if ($("modal")) {
     $("modal").classList.remove("hidden");
   }
@@ -87,8 +83,8 @@ function syncAuth() {
     loginRole === "admin"
       ? "केवल Admin account से Login करें।"
       : authMode === "login"
-        ? "पहले से अकाउंट है? अपनी पुरानी Email ID और Password से Login करें।"
-        : "पहली बार आए हैं? अपना Student account केवल एक बार बनाएं।";
+        ? "अपने Student account में Login करें।"
+        : "अपना नया Student account बनाएं।";
 
   $("authName").classList.toggle(
     "hidden",
@@ -108,8 +104,8 @@ function syncAuth() {
 
   $("switchAuth").textContent =
     authMode === "login"
-      ? "पहली बार? नया Student Account बनाएं"
-      : "पहले से Account है? Login करें";
+      ? "Create a new student account"
+      : "Already have an account? Login";
 
   if ($("forgotPasswordBtn")) {
     $("forgotPasswordBtn").classList.toggle(
@@ -186,9 +182,6 @@ if ($("authForm")) {
       user = data.user;
 
       localStorage.setItem("bp_token", token);
-      if (data.user && data.user.email) {
-        localStorage.setItem("bp_last_email", data.user.email);
-      }
 
       $("modal").classList.add("hidden");
       $("authForm").reset();
@@ -197,12 +190,7 @@ if ($("authForm")) {
       updateAuth();
 
     } catch (error) {
-      const message = String(error.message || "");
-      if (authMode === "register" && /पहले से पंजीकृत|already|exists/i.test(message)) {
-        setText("authMsg", "इस Email ID से Account पहले से बना हुआ है। नया Account न बनाएं—अपनी पुरानी Email ID और Password से Login करें।");
-      } else {
-        setText("authMsg", message);
-      }
+      setText("authMsg", error.message);
     } finally {
       $("authSubmit").disabled = false;
     }
@@ -384,6 +372,9 @@ function updateAuth() {
 
   if (loggedIn && user.role === "student") {
     loadCourses();
+    loadStudentCertificates();
+    loadStudentQuizzes();
+    loadStudentQuizResults();
   }
 
   if (loggedIn && user.role === "admin") {
@@ -534,6 +525,100 @@ async function openCourse(id) {
 }
 
 // ============================================
+// BP QUIZ SYSTEM
+// ============================================
+let bpQuizQuestions = [];
+let bpActiveQuiz = null;
+
+async function loadStudentQuizzes() {
+  if (!$('studentQuizList')) return;
+  try {
+    const quizzes = await api('/api/quizzes');
+    $('studentQuizList').innerHTML = quizzes.map(q => `<div class="adminrow"><span><b>${esc(q.title)}</b><br><small>${esc(q.course_title)} · ${q.question_count} प्रश्न · ${q.attempts} Attempt</small></span><button type="button" onclick="startBPQuiz(${Number(q.id)})">Quiz दें</button></div>`).join('') || '<p>अभी कोई Quiz उपलब्ध नहीं है।</p>';
+  } catch(e) { $('studentQuizList').textContent=e.message; }
+}
+
+async function startBPQuiz(id) {
+  try {
+    const quiz = await api('/api/quizzes/'+id);
+    bpActiveQuiz = quiz;
+    $('bpQuizTake').classList.remove('hidden');
+    $('bpQuizTitle').textContent = quiz.title+' · '+quiz.course_title;
+    $('bpQuizQuestions').innerHTML = quiz.questions.map((q,i)=>`<fieldset class="adminform"><legend><b>${i+1}. ${esc(q.question)}</b> (${q.points} अंक)</legend>${['A','B','C','D'].map(k=>`<label style="display:block;margin:8px 0"><input type="radio" name="bpq_${q.id}" value="${k}"> ${k}. ${esc(q['option_'+k.toLowerCase()])}</label>`).join('')}</fieldset>`).join('');
+    $('bpQuizResult').textContent='';
+    $('bpQuizSubmit').disabled=false;
+    $('bpQuizTake').scrollIntoView({behavior:'smooth',block:'start'});
+  } catch(e) { alert(e.message); }
+}
+
+if ($('bpQuizSubmit')) $('bpQuizSubmit').onclick = async () => {
+  if (!bpActiveQuiz) return;
+  const answers={};
+  for (const q of bpActiveQuiz.questions) {
+    const selected=document.querySelector(`input[name="bpq_${q.id}"]:checked`);
+    if (selected) answers[q.id]=selected.value;
+  }
+  if (Object.keys(answers).length !== bpActiveQuiz.questions.length && !confirm('कुछ प्रश्न खाली हैं। क्या फिर भी Submit करना है?')) return;
+  try {
+    const result=await api(`/api/quizzes/${bpActiveQuiz.id}/submit`,{method:'POST',body:JSON.stringify({answers})});
+    $('bpQuizResult').innerHTML=`<b>आपका परिणाम</b><br>${result.obtainedMarks} / ${result.totalMarks} अंक<br><strong>${Number(result.percentage).toFixed(2)}%</strong>`;
+    $('bpQuizSubmit').disabled=true;
+    await loadStudentQuizResults();
+  } catch(e) { $('bpQuizResult').textContent=e.message; }
+};
+
+async function loadStudentQuizResults() {
+  if (!$('studentQuizResults')) return;
+  try {
+    const rows=await api('/api/quiz-results');
+    $('studentQuizResults').innerHTML=rows.map(r=>`<div class="adminrow"><span><b>${esc(r.quiz_title)}</b> · ${esc(r.course_title)}<br><small>${r.obtained_marks}/${r.total_marks} अंक · ${Number(r.percentage).toFixed(2)}% · ${esc(r.submitted_at)}</small></span></div>`).join('') || '<p>अभी कोई परिणाम नहीं है।</p>';
+  } catch(e) { $('studentQuizResults').textContent=e.message; }
+}
+
+function renderBPQuestionBuilder() {
+  if (!$('bpAdminQuestionList')) return;
+  $('bpAdminQuestionList').innerHTML=bpQuizQuestions.map((q,i)=>`<div class="adminrow"><span>${i+1}. ${esc(q.question)} <small>(${q.points} अंक · सही उत्तर ${q.correct_option})</small></span><button type="button" onclick="removeBPQuestion(${i})">हटाएँ</button></div>`).join('') || '<p>अभी कोई प्रश्न नहीं जोड़ा गया।</p>';
+}
+window.removeBPQuestion = index => { bpQuizQuestions.splice(index,1); renderBPQuestionBuilder(); };
+if ($('bpAddQuestion')) $('bpAddQuestion').onclick=()=>{
+  const q=$('bpQuestionText').value.trim();
+  const options={A:$('bpOptionA').value.trim(),B:$('bpOptionB').value.trim(),C:$('bpOptionC').value.trim(),D:$('bpOptionD').value.trim()};
+  const correct=$('bpCorrectOption').value;
+  const points=Number($('bpQuestionPoints').value)||1;
+  if(!q||Object.values(options).some(x=>!x)){setText('bpAdminQuizMsg','प्रश्न और चारों विकल्प भरें।');return;}
+  bpQuizQuestions.push({question:q,option_a:options.A,option_b:options.B,option_c:options.C,option_d:options.D,correct_option:correct,points});
+  ['bpQuestionText','bpOptionA','bpOptionB','bpOptionC','bpOptionD'].forEach(id=>$(id).value='');
+  renderBPQuestionBuilder();setText('bpAdminQuizMsg',`कुल ${bpQuizQuestions.length} प्रश्न जोड़े गए।`);
+};
+
+async function loadAdminQuizzes() {
+  if (!$('bpAdminQuizCourse')) return;
+  try {
+    const [courses,quizzes,results]=await Promise.all([api('/api/admin/courses'),api('/api/admin/quizzes'),api('/api/admin/quiz-results')]);
+    $('bpAdminQuizCourse').innerHTML=courses.map(c=>`<option value="${Number(c.id)}">${esc(c.title)}</option>`).join('');
+    $('bpAdminQuizList').innerHTML=quizzes.map(q=>`<div class="adminrow"><span><b>${esc(q.title)}</b><br><small>${esc(q.course_title)} · ${q.question_count} प्रश्न</small></span></div>`).join('')||'<p>अभी Quiz नहीं बने हैं।</p>';
+    $('bpAdminQuizResults').innerHTML=results.map(r=>`<div class="adminrow"><span><b>${esc(r.student_name)}</b> · ${esc(r.quiz_title)}<br><small>${esc(r.course_title)} · ${r.obtained_marks}/${r.total_marks} · ${Number(r.percentage).toFixed(2)}%</small></span></div>`).join('')||'<p>अभी कोई विद्यार्थी Quiz नहीं दिया है।</p>';
+  } catch(e) { setText('bpAdminQuizMsg',e.message); }
+}
+
+if ($('bpSaveManualQuiz')) $('bpSaveManualQuiz').onclick=async()=>{
+  try {
+    const title=$('bpAdminQuizTitle').value.trim();
+    if(!title||!bpQuizQuestions.length) throw new Error('Quiz का नाम और कम-से-कम एक प्रश्न जोड़ें।');
+    const result=await api('/api/admin/quizzes',{method:'POST',body:JSON.stringify({courseId:$('bpAdminQuizCourse').value,title,questions:bpQuizQuestions})});
+    bpQuizQuestions=[];renderBPQuestionBuilder();$('bpAdminQuizTitle').value='';setText('bpAdminQuizMsg',`Quiz प्रकाशित हुआ। ${result.questionCount} प्रश्न जोड़े गए।`);await loadAdminQuizzes();
+  } catch(e) { setText('bpAdminQuizMsg',e.message); }
+};
+if ($('bpGenerateAIQuiz')) $('bpGenerateAIQuiz').onclick=async()=>{
+  try {
+    const title=$('bpAdminQuizTitle').value.trim();if(!title) throw new Error('पहले Quiz का नाम लिखें।');
+    $('bpGenerateAIQuiz').disabled=true;setText('bpAdminQuizMsg','AI प्रश्न तैयार कर रहा है...');
+    const result=await api('/api/admin/quizzes/ai-generate',{method:'POST',body:JSON.stringify({courseId:$('bpAdminQuizCourse').value,title,count:$('bpAIQuizCount').value})});
+    setText('bpAdminQuizMsg',`AI Quiz प्रकाशित हुआ। ${result.questionCount} प्रश्न तैयार हुए।`);await loadAdminQuizzes();
+  } catch(e) { setText('bpAdminQuizMsg',e.message); } finally { $('bpGenerateAIQuiz').disabled=false; }
+};
+
+// ============================================
 // MAIN AI TUTOR
 // ============================================
 
@@ -611,6 +696,67 @@ function addBubble(message, type) {
 }
 
 // ============================================
+// DIGITAL CERTIFICATES
+// ============================================
+
+function certificatePrintHtml(certificate) {
+  const safe = value => esc(value);
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BP AI Learning Certificate</title>
+  <style>body{font-family:Georgia,serif;background:#eef2f7;padding:24px;color:#172b4d}.cert{max-width:900px;margin:20px auto;background:#fff;border:12px double #b58b36;padding:48px;text-align:center;min-height:520px;box-sizing:border-box}.brand{font: bold 18px Arial;letter-spacing:3px;color:#183c63}.kicker{color:#9a7429;letter-spacing:5px;font: bold 18px Arial;margin-top:42px}.name{font-size:38px;color:#183c63;border-bottom:1px solid #c9a85d;display:inline-block;padding:10px 35px}.course{font-size:24px;font-weight:bold}.score{font-size:34px;color:#9a7429;font-weight:bold}.meta{display:flex;justify-content:space-between;margin-top:55px;font:13px Arial}.print{display:block;margin:18px auto;padding:12px 24px;background:#183c63;color:#fff;border:0;border-radius:8px}@media print{body{background:#fff;padding:0}.cert{margin:0;max-width:none;min-height:95vh}.print{display:none}}</style></head><body><div class="cert"><div class="brand">BP AI LEARNING</div><div class="kicker">CERTIFICATE OF ACHIEVEMENT</div><p>This certificate is proudly presented to</p><div class="name">${safe(certificate.student_name || user?.name || "Student")}</div><p>For successfully completing</p><div class="course">${safe(certificate.course_title)}</div><p>with an assessment score of</p><div class="score">${Number(certificate.percentage).toFixed(2)}% · ${safe(certificate.grade)}</div><div class="meta"><span>Certificate ID: ${safe(certificate.certificate_code)}</span><span>Issued: ${safe(certificate.issued_at || new Date().toLocaleDateString())}</span></div></div><button class="print" onclick="window.print()">Print / Save as PDF</button></body></html>`;
+}
+
+function openCertificate(certificate) {
+  const win = window.open("", "_blank");
+  if (!win) { alert("Certificate खोलने के लिए pop-up अनुमति दें।"); return; }
+  win.document.open();
+  win.document.write(certificatePrintHtml(certificate));
+  win.document.close();
+}
+
+async function loadStudentCertificates() {
+  if (!$('studentCertificatesList')) return;
+  try {
+    const certificates = await api('/api/certificates');
+    $('studentCertificatesList').innerHTML = certificates.length ? certificates.map((c, i) => `
+      <div class="adminrow"><span><b>${esc(c.course_title)}</b><br><small>${Number(c.percentage).toFixed(2)}% · ${esc(c.grade)} · ${esc(c.certificate_code)}</small></span>
+      <button type="button" onclick="openCertificateFromStudent(${i})">View / PDF</button></div>`).join('') : '<p>अभी कोई प्रमाण-पत्र जारी नहीं हुआ है। कोर्स पूरा करें और 40% या अधिक अंक प्राप्त करें।</p>';
+    window.bpStudentCertificates = certificates;
+  } catch (error) { $('studentCertificatesList').textContent = error.message; }
+}
+
+window.openBPCertificate = openCertificate;
+window.openCertificateFromStudent = index => {
+  const certificate = window.bpStudentCertificates?.[index];
+  if (certificate) openCertificate(certificate);
+};
+
+async function loadAdminCertificates(users, courses) {
+  if (!$('certificateStudent') || !$('certificateCourse')) return;
+  $('certificateStudent').innerHTML = '<option value="">Student चुनें</option>' + users.filter(u => u.role === 'student').map(u => `<option value="${Number(u.id)}">${esc(u.name)} · ${esc(u.email)}</option>`).join('');
+  $('certificateCourse').innerHTML = '<option value="">Course चुनें</option>' + courses.map(c => `<option value="${Number(c.id)}">${esc(c.title)}</option>`).join('');
+  const rows = await api('/api/admin/certificates');
+  $('adminCertificates').innerHTML = rows.map((c, i) => `<div class="adminrow"><span><b>${esc(c.student_name)}</b> · ${esc(c.course_title)}<br><small>${Number(c.percentage).toFixed(2)}% · ${esc(c.grade)} · ${esc(c.certificate_code)} · ${esc(c.status)}</small></span>${c.status === 'valid' ? `<button type="button" onclick="revokeBPCertificate(${Number(c.id)})">Revoke</button>` : ''}</div>`).join('') || '<p>अभी कोई प्रमाण-पत्र जारी नहीं हुआ है।</p>';
+  window.bpAdminCertificates = rows;
+}
+
+window.revokeBPCertificate = async id => {
+  if (!confirm('क्या आप यह प्रमाण-पत्र रद्द करना चाहते हैं?')) return;
+  try { await api(`/api/admin/certificates/${id}/revoke`, { method: 'POST' }); await loadAdmin(); }
+  catch (error) { alert(error.message); }
+};
+
+if ($('issueCertificateBtn')) $('issueCertificateBtn').onclick = async () => {
+  try {
+    const data = await api('/api/admin/certificates', { method: 'POST', body: JSON.stringify({
+      userId: $('certificateStudent').value,
+      courseId: $('certificateCourse').value,
+    }) });
+    setText('certificateAdminMsg', `प्रमाण-पत्र जारी हुआ: ${data.certificateCode}`);
+    await loadAdmin();
+  } catch (error) { setText('certificateAdminMsg', error.message); }
+};
+
+// ============================================
 // ADMIN DASHBOARD
 // ============================================
 
@@ -667,6 +813,9 @@ async function loadAdmin() {
           </div>
         `).join("");
     }
+
+    await loadAdminCertificates(users, courses);
+    await loadAdminQuizzes();
 
   } catch (error) {
     setText("adminMsg", error.message);
