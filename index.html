@@ -18,6 +18,10 @@
 .bp-did-launch-controls{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:18px 0 8px}
 #bpDidLaunchBtn{min-height:48px;padding:12px 22px;border-radius:14px;font-weight:700}
 #bpDidTeacherSectionStatus{margin:0;line-height:1.5}
+.bp-did-teacher-picker{display:flex;flex-wrap:wrap;gap:10px;width:100%}
+.bp-did-teacher-picker button{min-height:46px;padding:10px 16px;border-radius:12px;font-weight:700}
+.bp-did-teacher-picker button[aria-pressed="true"]{outline:2px solid #9b7bff;box-shadow:0 0 14px #7856ff55}
+@media(max-width:480px){.bp-did-teacher-picker button{flex:1 1 130px}}
 </style>
 </head>
 
@@ -270,8 +274,12 @@
         <p>पहले Girl या Man Teacher चुनें, फिर नीचे दिए बटन से वीडियो टीचर चालू करें। Logout करने पर यह बंद हो जाएगा।</p>
       </div>
       <div class="bp-did-launch-controls">
+        <div class="bp-did-teacher-picker" role="group" aria-label="AI Teacher चुनें">
+          <button type="button" id="bpDidGirlBtn" class="primary" aria-pressed="true">👩 Girl Teacher</button>
+          <button type="button" id="bpDidManBtn" class="outline" aria-pressed="false">👨 Man Teacher</button>
+        </div>
         <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
-        <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">AI Teacher अभी बंद है। चालू करने के लिए बटन दबाएँ।</p>
+        <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Girl Teacher चुनी गई हैं। चालू करने के लिए बटन दबाएँ।</p>
       </div>
     </section>
 
@@ -436,6 +444,8 @@
   const studentDashboard = document.getElementById("studentDashboard");
   const appMain = document.getElementById("appMain");
   const launchBtn = document.getElementById("bpDidLaunchBtn");
+  const girlBtn = document.getElementById("bpDidGirlBtn");
+  const manBtn = document.getElementById("bpDidManBtn");
   const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
 
   function isStudentLoggedIn() {
@@ -451,9 +461,28 @@
   }
 
   function updateButton() {
-    if (!launchBtn) return;
-    launchBtn.textContent = widgetActive ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें";
-    launchBtn.setAttribute("aria-pressed", widgetActive ? "true" : "false");
+    if (launchBtn) {
+      launchBtn.textContent = widgetActive ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें";
+      launchBtn.setAttribute("aria-pressed", widgetActive ? "true" : "false");
+    }
+    if (girlBtn) girlBtn.setAttribute("aria-pressed", selectedTeacher === "girl" ? "true" : "false");
+    if (manBtn) manBtn.setAttribute("aria-pressed", selectedTeacher === "man" ? "true" : "false");
+    if (girlBtn) girlBtn.classList.toggle("primary", selectedTeacher === "girl");
+    if (girlBtn) girlBtn.classList.toggle("outline", selectedTeacher !== "girl");
+    if (manBtn) manBtn.classList.toggle("primary", selectedTeacher === "man");
+    if (manBtn) manBtn.classList.toggle("outline", selectedTeacher !== "man");
+  }
+
+  function chooseTeacher(nextTeacher) {
+    if (!TEACHERS[nextTeacher]) return;
+    if (selectedTeacher === nextTeacher) return;
+    if (didScript || widgetActive) removeDidWidget();
+    selectedTeacher = nextTeacher;
+    updateButton();
+    setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं। चालू करने के लिए बटन दबाएँ।");
+    window.dispatchEvent(new CustomEvent("bp:did-teacher-change", {
+      detail: { teacher: selectedTeacher }
+    }));
   }
 
   function removeDidWidget() {
@@ -522,11 +551,14 @@
   }
 
   if (launchBtn) launchBtn.addEventListener("click", toggleDidWidget);
+  if (girlBtn) girlBtn.addEventListener("click", () => chooseTeacher("girl"));
+  if (manBtn) manBtn.addEventListener("click", () => chooseTeacher("man"));
 
   window.addEventListener("bp:did-teacher-change", event => {
     const nextTeacher = event.detail?.teacher;
     if (!TEACHERS[nextTeacher]) return;
     selectedTeacher = nextTeacher;
+    updateButton();
     if (didScript || widgetActive) {
       removeDidWidget();
       setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं। चालू करने के लिए बटन दबाएँ।");
@@ -556,6 +588,7 @@
       attributes: true, attributeFilter: ["class"]
     });
   }
+  updateButton();
   enforceStudentOnly();
 })();
 </script>
