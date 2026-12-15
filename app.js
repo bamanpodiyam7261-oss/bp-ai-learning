@@ -789,14 +789,23 @@ async function loadAdmin() {
     }
 
     if ($("adminCourses")) {
+      // Keep the complete course record available for the Edit action.
+      window.bpAdminCoursesById = Object.fromEntries(
+        courses.map(course => [Number(course.id), course])
+      );
+
       $("adminCourses").innerHTML =
         courses.map(course => `
-          <div class="adminrow">
+          <div class="adminrow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
             <span>${esc(course.title)}</span>
-
-            <button onclick="deleteCourse(${Number(course.id)})">
-              Delete
-            </button>
+            <span style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" onclick="editCourse(${Number(course.id)})" class="outline">
+                Edit
+              </button>
+              <button type="button" onclick="deleteCourse(${Number(course.id)})">
+                Delete
+              </button>
+            </span>
           </div>
         `).join("");
     }
@@ -853,6 +862,51 @@ if ($("addCourse")) {
       setText("adminMsg", error.message);
     }
   };
+}
+
+async function editCourse(id) {
+  const course = window.bpAdminCoursesById?.[Number(id)];
+  if (!course) {
+    alert("Course details नहीं मिले। Refresh करके फिर कोशिश करें।");
+    return;
+  }
+
+  const title = prompt("Course का नाम बदलें:", course.title || "");
+  if (title === null) return;
+  if (!title.trim()) {
+    alert("Course का नाम खाली नहीं हो सकता।");
+    return;
+  }
+
+  const description = prompt("Course का विवरण बदलें:", course.description || "");
+  if (description === null) return;
+  if (!description.trim()) {
+    alert("Course का विवरण खाली नहीं हो सकता।");
+    return;
+  }
+
+  const content = prompt("Course का Lesson content बदलें:", course.content || "");
+  if (content === null) return;
+
+  try {
+    await api("/api/admin/courses/" + Number(id), {
+      method: "PUT",
+      body: JSON.stringify({
+        title: title.trim(),
+        description: description.trim(),
+        language: course.language || "Hindi",
+        level: course.level || "Beginner",
+        category: course.category || "General",
+        content,
+        published: course.published !== 0 && course.published !== false
+      })
+    });
+
+    setText("adminMsg", "Course सफलतापूर्वक अपडेट हो गया!");
+    await loadAdmin();
+  } catch (error) {
+    alert("Course अपडेट नहीं हुआ: " + error.message);
+  }
 }
 
 async function deleteCourse(id) {
