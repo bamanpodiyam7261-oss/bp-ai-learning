@@ -1218,6 +1218,7 @@ app.get('/api/admin/quiz-results', auth, admin, (req, res) => {
     ORDER BY qa.id DESC LIMIT 500`).all());
 });
 
+require("./student-records-routes")(app, { db, auth, admin, validId });
 // --------------------
 // WEBSITE & STATIC FILES
 // --------------------
