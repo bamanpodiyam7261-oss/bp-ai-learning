@@ -121,6 +121,23 @@
 @media(max-width:520px){.bp-book-grid{grid-template-columns:1fr}.bp-library-heading{display:block}.bp-library-count{display:inline-block;margin-top:8px}}
 </style>
 
+
+<style id="bp-did-fullbox-responsive">
+#bpDidTeacherSection .bp-did-launch-controls{width:100%;min-width:0}
+#bpDidTeacherSection .bp-did-mount{display:none;width:100%;min-width:0;margin:18px auto 0;box-sizing:border-box;border-radius:16px;overflow:hidden;background:#071426;border:1px solid rgba(125,145,180,.35)}
+#bpDidTeacherSection .bp-did-mount.is-open{display:block;min-height:520px;height:min(72vh,760px)}
+#bpDidTeacherSection .bp-did-mount iframe{display:block;width:100%;height:100%;min-height:520px;border:0;background:#071426}
+#bpDidTeacherSection #bpDidTeacherSectionStatus{overflow-wrap:anywhere}
+@media(max-width:600px){
+  #bpDidTeacherSection .bp-did-mount.is-open{min-height:560px;height:70vh}
+  #bpDidTeacherSection .bp-did-mount iframe{min-height:560px}
+}
+@media(min-width:601px) and (max-width:1024px){
+  #bpDidTeacherSection .bp-did-mount.is-open{min-height:600px;height:68vh}
+  #bpDidTeacherSection .bp-did-mount iframe{min-height:600px}
+}
+</style>
+
 </head>
 
 <body>
@@ -439,6 +456,7 @@
       </div>
       <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
       <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Girl Teacher चुनी गई हैं। चालू करने के लिए बटन दबाएँ।</p>
+      <div id="bpDidMount" class="bp-did-mount" aria-label="AI Video Teacher player"></div>
     </div>
   </section>
 
@@ -631,7 +649,7 @@
 </script>
 
 
-<!-- D-ID AI Teacher: manual launch, student-only, cleaned up on logout -->
+<!-- D-ID AI Teacher: isolated full-mode iframe; recreate cleanly on every start -->
 <script>
 (() => {
   "use strict";
@@ -649,15 +667,18 @@
     }
   };
 
-  let didScript = null;
   let selectedTeacher = "girl";
-  let widgetActive = false;
+  let didFrame = null;
+  let loading = false;
+  let connected = false;
+
   const studentDashboard = document.getElementById("studentDashboard");
   const appMain = document.getElementById("appMain");
   const launchBtn = document.getElementById("bpDidLaunchBtn");
   const girlBtn = document.getElementById("bpDidGirlBtn");
   const manBtn = document.getElementById("bpDidManBtn");
-  const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
+  const statusEl = document.getElementById("bpDidTeacherSectionStatus");
+  const mount = document.getElementById("bpDidMount");
 
   function isStudentLoggedIn() {
     return !!studentDashboard &&
@@ -666,140 +687,248 @@
   }
 
   function setStatus(message) {
-    if (sectionStatus) sectionStatus.textContent = message;
-    const smallStatus = document.getElementById("bpDidTeacherStatus");
-    if (smallStatus) smallStatus.textContent = message;
+    if (statusEl) statusEl.textContent = message;
+    const small = document.getElementById("bpDidTeacherStatus");
+    if (small) small.textContent = message;
   }
 
-  function updateButton() {
+  function updateUI() {
     if (launchBtn) {
-      launchBtn.textContent = widgetActive ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें";
-      launchBtn.setAttribute("aria-pressed", widgetActive ? "true" : "false");
+      launchBtn.disabled = !isStudentLoggedIn() || loading;
+      launchBtn.textContent = loading
+        ? "⏳ AI Teacher लोड हो रही है..."
+        : (didFrame ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें");
+      launchBtn.setAttribute("aria-pressed", didFrame ? "true" : "false");
     }
-    if (girlBtn) girlBtn.setAttribute("aria-pressed", selectedTeacher === "girl" ? "true" : "false");
-    if (manBtn) manBtn.setAttribute("aria-pressed", selectedTeacher === "man" ? "true" : "false");
-    if (girlBtn) girlBtn.classList.toggle("primary", selectedTeacher === "girl");
-    if (girlBtn) girlBtn.classList.toggle("outline", selectedTeacher !== "girl");
-    if (manBtn) manBtn.classList.toggle("primary", selectedTeacher === "man");
-    if (manBtn) manBtn.classList.toggle("outline", selectedTeacher !== "man");
-  }
-
-  function removeDidWidget() {
-    if (didScript) {
-      didScript.remove();
-      didScript = null;
+    if (girlBtn) {
+      girlBtn.setAttribute("aria-pressed", selectedTeacher === "girl" ? "true" : "false");
+      girlBtn.classList.toggle("primary", selectedTeacher === "girl");
+      girlBtn.classList.toggle("outline", selectedTeacher !== "girl");
     }
-    document.querySelectorAll('did-agent, [data-name="did-agent"], iframe[src*="agent.d-id.com"]')
-      .forEach(element => element.remove());
-    widgetActive = false;
-    updateButton();
+    if (manBtn) {
+      manBtn.setAttribute("aria-pressed", selectedTeacher === "man" ? "true" : "false");
+      manBtn.classList.toggle("primary", selectedTeacher === "man");
+      manBtn.classList.toggle("outline", selectedTeacher !== "man");
+    }
   }
 
-  function chooseTeacher(nextTeacher) {
-    if (!TEACHERS[nextTeacher]) return;
-    if (selectedTeacher === nextTeacher) return;
-    if (didScript || widgetActive) removeDidWidget();
-    selectedTeacher = nextTeacher;
-    updateButton();
-    setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं। चालू करने के लिए बटन दबाएँ।");
-    window.dispatchEvent(new CustomEvent("bp:did-teacher-change", {
-      detail: { teacher: selectedTeacher }
-    }));
+  function closeTeacher(message) {
+    if (didFrame) {
+      didFrame.srcdoc = "";
+      didFrame.remove();
+      didFrame = null;
+    }
+    if (mount) {
+      mount.classList.remove("is-open");
+      mount.replaceChildren();
+    }
+    loading = false;
+    connected = false;
+    updateUI();
+    if (message) setStatus(message);
   }
 
-  function loadDidWidget() {
+  function makePlayerDocument(teacher) {
+    const clientKey = JSON.stringify(teacher.clientKey);
+    const agentId = JSON.stringify(teacher.agentId);
+    const teacherName = JSON.stringify(teacher.name);
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;width:100%;min-height:100%;background:#071426;color:#fff;font-family:Arial,sans-serif}
+  #did-player{width:100%;height:100%;min-height:520px;overflow:hidden;background:#071426}
+  @media(max-width:600px){#did-player{min-height:560px}}
+</style>
+</head>
+<body>
+<div id="did-player"></div>
+<script>
+  const send = (type, detail) => {
+    try { parent.postMessage({source:"bp-did-player",type,detail}, "*"); } catch(e) {}
+  };
+  const clientKey = ${clientKey};
+  const agentId = ${agentId};
+  const teacherName = ${teacherName};
+  const script = document.createElement("script");
+  script.type = "module";
+  script.src = "https://agent.d-id.com/v2/index.js";
+  script.dataset.bpDid = "student-teacher";
+  script.setAttribute("data-mode","full");
+  script.setAttribute("data-target-id","did-player");
+  script.setAttribute("data-client-key",clientKey);
+  script.setAttribute("data-agent-id",agentId);
+  script.setAttribute("data-name","did-agent");
+  script.setAttribute("data-orientation","vertical");
+  script.setAttribute("data-open-mode","expanded");
+  script.setAttribute("data-auto-connect","true");
+  script.onload = () => {
+    send("script-loaded",{teacherName});
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts++;
+      const api = window.DID_AGENTS_API;
+      if (api && api.events && typeof api.events.on === "function") {
+        clearInterval(timer);
+        api.events.on("connection", ({state}={}) => send("connection",{state,teacherName}));
+        api.events.on("agentActivity", ({state}={}) => send("activity",{state,teacherName}));
+        api.events.on("error", ({error}={}) => send("error",{
+          message: error && (error.message || error.code || error.type) ?
+            String(error.message || error.code || error.type).slice(0,160) : "D-ID Agent error",
+          teacherName
+        }));
+        send("api-ready",{teacherName});
+      } else if (attempts >= 80) {
+        clearInterval(timer);
+        send("api-timeout",{teacherName});
+      }
+    },150);
+  };
+  script.onerror = () => send("script-error",{teacherName});
+  document.head.appendChild(script);
+<\/script>
+</body>
+</html>`;
+  }
+
+  function startTeacher() {
     if (!isStudentLoggedIn()) {
-      setStatus("AI Teacher चलाने के लिए Student Login करें।");
+      setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
       return;
     }
-    if (didScript || widgetActive) return;
+    if (didFrame || loading) return;
 
     const teacher = TEACHERS[selectedTeacher];
-    if (!teacher || !teacher.agentId || !teacher.clientKey || teacher.clientKey.includes("PASTE_")) {
-      setStatus("इस Teacher की Agent ID या Public Client Key जाँचें।");
+    if (!teacher || !teacher.agentId || !teacher.clientKey) {
+      setStatus("इस Teacher की Agent ID या Client Key उपलब्ध नहीं है।");
+      return;
+    }
+    if (!mount) {
+      setStatus("AI Teacher का video container नहीं मिला। index.html जाँचें।");
       return;
     }
 
-    didScript = document.createElement("script");
-    didScript.type = "module";
-    didScript.src = "https://agent.d-id.com/v2/index.js";
-    didScript.dataset.bpDid = "student-teacher";
-    didScript.setAttribute("data-mode", "fabio");
-    didScript.setAttribute("data-client-key", teacher.clientKey);
-    didScript.setAttribute("data-agent-id", teacher.agentId);
-    didScript.setAttribute("data-name", "did-agent");
-    didScript.setAttribute("data-monitor", "true");
-    didScript.setAttribute("data-light-mode", "false");
-    didScript.setAttribute("data-orientation", "horizontal");
-    didScript.setAttribute("data-position", "right");
-    didScript.setAttribute("data-open-mode", "expanded");
-    didScript.onload = () => {
-      widgetActive = true;
-      updateButton();
-      setStatus(teacher.name + " चालू है। बंद करने के लिए बटन दबाएँ।");
-    };
-    didScript.onerror = () => {
-      didScript = null;
-      widgetActive = false;
-      updateButton();
-      setStatus("D-ID लोड नहीं हुआ। Agent ID, Client Key और Allowed Domain जाँचें।");
-    };
-    document.body.appendChild(didScript);
-    setStatus(teacher.name + " लोड हो रहा है...");
+    const frame = document.createElement("iframe");
+    frame.title = teacher.name;
+    frame.setAttribute("allow","camera; microphone; autoplay; fullscreen; display-capture");
+    frame.setAttribute("allowfullscreen","");
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.style.width = "100%";
+    frame.style.height = "100%";
+    frame.style.minHeight = "inherit";
+    frame.style.border = "0";
+
+    didFrame = frame;
+    loading = true;
+    connected = false;
+    mount.replaceChildren(frame);
+    mount.classList.add("is-open");
+    updateUI();
+    setStatus(teacher.name + " वीडियो प्लेयर से कनेक्ट हो रही हैं...");
+    frame.srcdoc = makePlayerDocument(teacher);
   }
 
-  function toggleDidWidget() {
+  function toggleTeacher() {
     if (!isStudentLoggedIn()) {
-      setStatus("AI Teacher चलाने के लिए Student Login करें।");
+      setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
       return;
     }
-    if (didScript || widgetActive) {
-      removeDidWidget();
-      setStatus("AI Teacher बंद कर दिया गया है।");
+    if (didFrame) {
+      closeTeacher("AI Video Teacher बंद कर दी गई है। दोबारा चालू करने के लिए बटन दबाएँ।");
     } else {
-      loadDidWidget();
+      startTeacher();
     }
   }
 
-  if (launchBtn) launchBtn.addEventListener("click", toggleDidWidget);
-  if (girlBtn) girlBtn.addEventListener("click", () => chooseTeacher("girl"));
-  if (manBtn) manBtn.addEventListener("click", () => chooseTeacher("man"));
+  function chooseTeacher(next) {
+    if (!TEACHERS[next] || next === selectedTeacher) return;
+    if (didFrame) closeTeacher("पुरानी Teacher बंद हुई। नई Teacher चालू करने के लिए बटन दबाएँ।");
+    selectedTeacher = next;
+    updateUI();
+    setStatus(TEACHERS[next].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
+  }
 
-  window.addEventListener("bp:did-teacher-change", event => {
-    const nextTeacher = event.detail?.teacher;
-    if (!TEACHERS[nextTeacher]) return;
-    selectedTeacher = nextTeacher;
-    updateButton();
-    if (didScript || widgetActive) {
-      removeDidWidget();
-      setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं। चालू करने के लिए बटन दबाएँ।");
-    } else {
-      setStatus(TEACHERS[selectedTeacher].name + " चुने गए हैं।");
+  window.addEventListener("message", event => {
+    if (!didFrame || event.source !== didFrame.contentWindow) return;
+    const data = event.data || {};
+    if (data.source !== "bp-did-player") return;
+
+    if (data.type === "script-loaded") {
+      setStatus(data.detail.teacherName + " की स्क्रिप्ट लोड हुई। Agent कनेक्शन की प्रतीक्षा है...");
+    } else if (data.type === "api-ready") {
+      setStatus(data.detail.teacherName + " तैयार हो रही हैं...");
+    } else if (data.type === "connection") {
+      const state = String(data.detail.state || "").toLowerCase();
+      if (state === "connected" || state === "completed") {
+        loading = false;
+        connected = true;
+        setStatus(data.detail.teacherName + " कनेक्ट हो गई हैं। अब बात शुरू करें।");
+      } else if (state === "connecting" || state === "new") {
+        loading = true;
+        setStatus(data.detail.teacherName + " कनेक्ट हो रही हैं...");
+      } else if (state === "disconnected" || state === "disconnecting") {
+        loading = false;
+        connected = false;
+        setStatus("कनेक्शन टूट गया है। बंद करके फिर चालू करें।");
+      } else if (state === "fail" || state === "closed") {
+        loading = false;
+        connected = false;
+        setStatus("D-ID कनेक्शन नहीं बन पाया। Agent status, Client Key और Allowed Domain जाँचें।");
+      }
+      updateUI();
+    } else if (data.type === "activity") {
+      const activity = String(data.detail.state || "").toUpperCase();
+      if (activity === "TALKING") setStatus(data.detail.teacherName + " बोल रही हैं...");
+      else if (activity === "LOADING") setStatus(data.detail.teacherName + " जवाब तैयार कर रही हैं...");
+      else if (activity === "IDLE" && connected) setStatus(data.detail.teacherName + " तैयार हैं। अपना सवाल पूछें।");
+    } else if (data.type === "error") {
+      loading = false;
+      connected = false;
+      updateUI();
+      setStatus("D-ID त्रुटि: " + (data.detail.message || "Agent error") + " — Agent/Key/Domain जाँचें।");
+    } else if (data.type === "script-error") {
+      loading = false;
+      updateUI();
+      setStatus("D-ID script लोड नहीं हुई। Internet, Client Key और Allowed Domain जाँचें।");
+    } else if (data.type === "api-timeout") {
+      loading = false;
+      updateUI();
+      setStatus("D-ID API शुरू नहीं हुई। पेज Refresh करें और D-ID Agent/Domain जाँचें।");
     }
   });
 
+  if (launchBtn) launchBtn.addEventListener("click", toggleTeacher);
+  if (girlBtn) girlBtn.addEventListener("click", () => chooseTeacher("girl"));
+  if (manBtn) manBtn.addEventListener("click", () => chooseTeacher("man"));
+
   function enforceStudentOnly() {
     if (!isStudentLoggedIn()) {
-      if (didScript || widgetActive) removeDidWidget();
+      if (didFrame) closeTeacher("Student Login समाप्त हुआ। AI Video Teacher बंद कर दी गई है।");
       if (launchBtn) launchBtn.disabled = true;
-      setStatus("AI Teacher चलाने के लिए Student Login करें।");
+      setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
     } else {
-      if (launchBtn) launchBtn.disabled = false;
-      if (!widgetActive && !didScript) setStatus("Teacher चुनें और AI Teacher चालू करें।");
+      updateUI();
+      if (!didFrame) setStatus(TEACHERS[selectedTeacher].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
     }
   }
 
   if (studentDashboard) {
-    new MutationObserver(enforceStudentOnly).observe(studentDashboard, {
-      attributes: true, attributeFilter: ["class"]
+    new MutationObserver(enforceStudentOnly).observe(studentDashboard,{
+      attributes:true,attributeFilter:["class"]
     });
   }
   if (appMain) {
-    new MutationObserver(enforceStudentOnly).observe(appMain, {
-      attributes: true, attributeFilter: ["class"]
+    new MutationObserver(enforceStudentOnly).observe(appMain,{
+      attributes:true,attributeFilter:["class"]
     });
   }
-  updateButton();
+
+  updateUI();
   enforceStudentOnly();
 })();
 </script>
