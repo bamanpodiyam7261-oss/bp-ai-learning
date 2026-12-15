@@ -1428,3 +1428,267 @@ header.bp-premium-header {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+/* BP AI LEARNING — UNIVERSAL CENTER ALIGNMENT
+   Paste at the VERY END of style.css.
+   Applies on desktop, laptop, tablet and mobile.
+   Keeps existing colors, shadows, 3D effects and functionality. */
+
+html, body {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto !important;
+  overflow-x: hidden !important;
+  text-align: center !important;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* Center all page-level containers */
+body, main, #appMain, #welcomePage, #studentDashboard, #admin,
+.section, .admin, .adminform, .bp-feature-section,
+.bp-studio-shell, .bp-script-layout, .bp-classroom-grid,
+.bp-library-section, #courses, #tutor, #bp3dStudio,
+#bpVirtualClass, #bpScriptEditor, #bpStudentHelpDesk {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* All headings, paragraphs and labels centered */
+h1, h2, h3, h4, h5, h6,
+p, label, .eyebrow, .section-title,
+.bp-feature-heading, .bp-studio-heading,
+.bp-library-heading, .bp-classroom-toolbar,
+.bp-script-toolbar, .bp-script-label {
+  text-align: center !important;
+}
+
+/* Header contents centered as a group */
+header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  position: sticky;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 auto !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  text-align: center !important;
+}
+header .brand,
+header .bp-header-brand {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-direction: column !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+header #logoutBtn,
+header .bp-header-actions {
+  position: absolute !important;
+  right: 12px !important;
+}
+
+/* Navigation centered; scrollable if it does not fit */
+nav, .bp-main-nav {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+.bp-main-nav a, nav a {
+  text-align: center !important;
+  justify-content: center !important;
+}
+
+/* Hero and all cards centered */
+.hero, .bp-showcase-hero,
+.course, .course-card, .card, .bp-book-card,
+.metrics > div, .bp-classroom-model, .bp-classroom-main,
+.bp-teacher, .bp-script-sidebar, .bp-script-workspace,
+.chatbox, .modal-card, .bp-pronunciation-box {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+
+/* Grids centered on wide and narrow screens */
+.grid, #courseGrid, #courses .grid,
+.metrics, .bp-book-grid, .bp-studio-stage,
+.bp-classroom-grid, .bp-script-layout,
+.bp-live-video-grid {
+  justify-content: center !important;
+  justify-items: center !important;
+  align-items: stretch !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+.grid > *, #courseGrid > *,
+.bp-book-grid > *, .metrics > * {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  text-align: center !important;
+}
+
+/* Center buttons and button groups */
+button, .primary, .secondary, .outline,
+.course button, .bp-book-actions a,
+.bp-live-actions, .bp-live-media-controls,
+.bp-studio-controls, .bp-script-actions,
+.bp-pronunciation-actions {
+  text-align: center !important;
+}
+button, .primary, .secondary, .outline {
+  margin-left: auto;
+  margin-right: auto;
+}
+.actions, .bp-live-actions, .bp-live-media-controls,
+.bp-studio-controls, .bp-script-actions,
+.bp-pronunciation-actions, .bp-book-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+}
+
+/* Inputs and forms: centered fields with centered text */
+form, .chatbox form, .bp-studio-chat form,
+.bp-helpdesk-form, .bp-record-grid {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  justify-items: center !important;
+  text-align: center !important;
+}
+input, select, textarea,
+#search, #bpBookSearch,
+#cTitle, #cDesc, #cContent {
+  display: block;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+input::placeholder, textarea::placeholder {
+  text-align: center !important;
+}
+
+/* Chat messages stay readable but the chat panel is centered */
+.messages {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+.bubble {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  text-align: center !important;
+}
+.mine {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* Footer centered */
+footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: wrap !important;
+  text-align: center !important;
+}
+
+/* Desktop / laptop */
+@media (min-width: 761px) {
+  .section, #courses, #tutor, #bp3dStudio,
+  #bpVirtualClass, #bpScriptEditor,
+  .bp-feature-section, .bp-library-section {
+    width: min(100% - 40px, 1460px) !important;
+  }
+
+  #courses .grid, #courseGrid.grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .bp-book-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .bp-classroom-grid, .bp-script-layout {
+    justify-items: center !important;
+  }
+}
+
+/* Mobile and tablet */
+@media (max-width: 760px) {
+  header {
+    min-height: 76px !important;
+    padding: 8px 10px !important;
+  }
+
+  header .brand,
+  header .bp-header-brand {
+    max-width: calc(100% - 100px) !important;
+  }
+
+  header #logoutBtn,
+  header .bp-header-actions {
+    right: 8px !important;
+  }
+
+  .section, #courses, #tutor, #bp3dStudio,
+  #bpVirtualClass, #bpScriptEditor,
+  .bp-feature-section, .bp-library-section {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+
+  .hero, .bp-showcase-hero,
+  .admin, .adminform, .bp-studio-shell {
+    width: calc(100% - 20px) !important;
+    max-width: calc(100% - 20px) !important;
+  }
+
+  .bp-main-nav {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+    width: calc(100% - 20px) !important;
+    max-width: calc(100% - 20px) !important;
+  }
+
+  #courses .grid, #courseGrid.grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+
+  .bp-book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .bp-classroom-grid, .bp-script-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  input, select, textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+    font-size: 16px !important;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+  #courses .grid, #courseGrid.grid,
+  .bp-book-grid, .bp-studio-stage {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
