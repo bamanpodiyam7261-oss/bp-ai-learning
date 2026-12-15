@@ -122,20 +122,15 @@
 </style>
 
 
-<style id="bp-did-fullbox-responsive">
-#bpDidTeacherSection .bp-did-launch-controls{width:100%;min-width:0}
-#bpDidTeacherSection .bp-did-mount{display:none;width:100%;min-width:0;margin:18px auto 0;box-sizing:border-box;border-radius:16px;overflow:hidden;background:#071426;border:1px solid rgba(125,145,180,.35)}
-#bpDidTeacherSection .bp-did-mount.is-open{display:block;min-height:520px;height:min(72vh,760px)}
-#bpDidTeacherSection .bp-did-mount iframe{display:block;width:100%;height:100%;min-height:520px;border:0;background:#071426}
-#bpDidTeacherSection #bpDidTeacherSectionStatus{overflow-wrap:anywhere}
-@media(max-width:600px){
-  #bpDidTeacherSection .bp-did-mount.is-open{min-height:560px;height:70vh}
-  #bpDidTeacherSection .bp-did-mount iframe{min-height:560px}
-}
-@media(min-width:601px) and (max-width:1024px){
-  #bpDidTeacherSection .bp-did-mount.is-open{min-height:600px;height:68vh}
-  #bpDidTeacherSection .bp-did-mount iframe{min-height:600px}
-}
+<style id="bp-did-sdk-player-styles">
+#bpDidTeacherSection .bp-did-player-wrap{width:100%;margin:18px auto 0;padding:10px;box-sizing:border-box;border-radius:18px;background:#061426;border:1px solid rgba(125,145,180,.35)}
+#bpDidTeacherSection .bp-did-player-wrap[hidden]{display:none!important}
+#bpDidTeacherSection #bpDidVideo{display:block;width:100%;height:auto;min-height:260px;max-height:72vh;aspect-ratio:4/5;object-fit:contain;background:#020914;border-radius:12px}
+#bpDidTeacherSection .bp-did-player-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:10px}
+#bpDidTeacherSection .bp-did-player-controls input{min-width:0;width:100%;box-sizing:border-box}
+#bpDidTeacherSection .bp-did-player-controls button{white-space:nowrap}
+@media(max-width:600px){#bpDidTeacherSection #bpDidVideo{min-height:320px;max-height:68vh;aspect-ratio:3/4}}
+@media(min-width:601px){#bpDidTeacherSection #bpDidVideo{min-height:360px;max-height:70vh;aspect-ratio:16/9}}
 </style>
 
 </head>
@@ -456,7 +451,13 @@
       </div>
       <button type="button" id="bpDidLaunchBtn" class="primary">▶ AI Teacher चालू करें</button>
       <p id="bpDidTeacherSectionStatus" role="status" aria-live="polite">Girl Teacher चुनी गई हैं। चालू करने के लिए बटन दबाएँ।</p>
-      <div id="bpDidMount" class="bp-did-mount" aria-label="AI Video Teacher player"></div>
+      <div id="bpDidPlayerWrap" class="bp-did-player-wrap" hidden>
+        <video id="bpDidVideo" autoplay playsinline></video>
+        <div class="bp-did-player-controls">
+          <input id="bpDidQuestion" type="text" maxlength="1000" placeholder="Teacher से सवाल पूछें..." aria-label="Teacher से सवाल पूछें">
+          <button type="button" id="bpDidAskBtn">पूछें</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -649,7 +650,7 @@
 </script>
 
 
-<!-- D-ID AI Teacher: isolated full-mode iframe; recreate cleanly on every start -->
+<!-- D-ID AI Teacher: direct Client SDK video stream rendered into the page's video element -->
 <script>
 (() => {
   "use strict";
@@ -668,9 +669,10 @@
   };
 
   let selectedTeacher = "girl";
-  let didFrame = null;
-  let loading = false;
-  let connected = false;
+  let manager = null;
+  let sdkModule = null;
+  let busy = false;
+  let sessionOpen = false;
 
   const studentDashboard = document.getElementById("studentDashboard");
   const appMain = document.getElementById("appMain");
@@ -678,7 +680,10 @@
   const girlBtn = document.getElementById("bpDidGirlBtn");
   const manBtn = document.getElementById("bpDidManBtn");
   const statusEl = document.getElementById("bpDidTeacherSectionStatus");
-  const mount = document.getElementById("bpDidMount");
+  const playerWrap = document.getElementById("bpDidPlayerWrap");
+  const video = document.getElementById("bpDidVideo");
+  const question = document.getElementById("bpDidQuestion");
+  const askBtn = document.getElementById("bpDidAskBtn");
 
   function isStudentLoggedIn() {
     return !!studentDashboard &&
@@ -694,11 +699,11 @@
 
   function updateUI() {
     if (launchBtn) {
-      launchBtn.disabled = !isStudentLoggedIn() || loading;
-      launchBtn.textContent = loading
-        ? "⏳ AI Teacher लोड हो रही है..."
-        : (didFrame ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें");
-      launchBtn.setAttribute("aria-pressed", didFrame ? "true" : "false");
+      launchBtn.disabled = !isStudentLoggedIn() || busy;
+      launchBtn.textContent = busy
+        ? "⏳ AI Teacher कनेक्ट हो रही हैं..."
+        : (sessionOpen ? "■ AI Teacher बंद करें" : "▶ AI Teacher चालू करें");
+      launchBtn.setAttribute("aria-pressed", sessionOpen ? "true" : "false");
     }
     if (girlBtn) {
       girlBtn.setAttribute("aria-pressed", selectedTeacher === "girl" ? "true" : "false");
@@ -710,223 +715,196 @@
       manBtn.classList.toggle("primary", selectedTeacher === "man");
       manBtn.classList.toggle("outline", selectedTeacher !== "man");
     }
+    if (askBtn) askBtn.disabled = !sessionOpen;
+    if (question) question.disabled = !sessionOpen;
   }
 
-  function closeTeacher(message) {
-    if (didFrame) {
-      didFrame.srcdoc = "";
-      didFrame.remove();
-      didFrame = null;
+  async function loadSdk() {
+    if (!sdkModule) {
+      sdkModule = await import("https://cdn.jsdelivr.net/npm/@d-id/client-sdk@2.0.10/+esm");
     }
-    if (mount) {
-      mount.classList.remove("is-open");
-      mount.replaceChildren();
-    }
-    loading = false;
-    connected = false;
+    return sdkModule;
+  }
+
+  async function stopTeacher(message) {
+    const oldManager = manager;
+    manager = null;
+    sessionOpen = false;
+    busy = false;
     updateUI();
+
+    try {
+      if (oldManager && typeof oldManager.disconnect === "function") {
+        await oldManager.disconnect();
+      }
+    } catch (error) {
+      console.warn("D-ID disconnect:", error);
+    }
+
+    if (video) {
+      try { video.pause(); } catch (_) {}
+      video.srcObject = null;
+      video.removeAttribute("src");
+      video.load();
+    }
+    if (playerWrap) playerWrap.hidden = true;
     if (message) setStatus(message);
   }
 
-  function makePlayerDocument(teacher) {
-    const clientKey = JSON.stringify(teacher.clientKey);
-    const agentId = JSON.stringify(teacher.agentId);
-    const teacherName = JSON.stringify(teacher.name);
-
-    return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="strict-origin-when-cross-origin">
-<style>
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0;width:100%;min-height:100%;background:#071426;color:#fff;font-family:Arial,sans-serif}
-  #did-player{width:100%;height:100%;min-height:520px;overflow:hidden;background:#071426}
-  @media(max-width:600px){#did-player{min-height:560px}}
-</style>
-</head>
-<body>
-<div id="did-player"></div>
-<script>
-  const send = (type, detail) => {
-    try { parent.postMessage({source:"bp-did-player",type,detail}, "*"); } catch(e) {}
-  };
-  const clientKey = ${clientKey};
-  const agentId = ${agentId};
-  const teacherName = ${teacherName};
-  const script = document.createElement("script");
-  script.type = "module";
-  script.src = "https://agent.d-id.com/v2/index.js";
-  script.dataset.bpDid = "student-teacher";
-  script.setAttribute("data-mode","full");
-  script.setAttribute("data-target-id","did-player");
-  script.setAttribute("data-client-key",clientKey);
-  script.setAttribute("data-agent-id",agentId);
-  script.setAttribute("data-name","did-agent");
-  script.setAttribute("data-orientation","vertical");
-  script.setAttribute("data-open-mode","expanded");
-  script.setAttribute("data-auto-connect","true");
-  script.onload = () => {
-    send("script-loaded",{teacherName});
-    let attempts = 0;
-    const timer = setInterval(() => {
-      attempts++;
-      const api = window.DID_AGENTS_API;
-      if (api && api.events && typeof api.events.on === "function") {
-        clearInterval(timer);
-        api.events.on("connection", ({state}={}) => send("connection",{state,teacherName}));
-        api.events.on("agentActivity", ({state}={}) => send("activity",{state,teacherName}));
-        api.events.on("error", ({error}={}) => send("error",{
-          message: error && (error.message || error.code || error.type) ?
-            String(error.message || error.code || error.type).slice(0,160) : "D-ID Agent error",
-          teacherName
-        }));
-        send("api-ready",{teacherName});
-      } else if (attempts >= 80) {
-        clearInterval(timer);
-        send("api-timeout",{teacherName});
-      }
-    },150);
-  };
-  script.onerror = () => send("script-error",{teacherName});
-  document.head.appendChild(script);
-<\/script>
-</body>
-</html>`;
-  }
-
-  function startTeacher() {
+  async function startTeacher() {
     if (!isStudentLoggedIn()) {
       setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
       return;
     }
-    if (didFrame || loading) return;
+    if (busy || sessionOpen) return;
 
     const teacher = TEACHERS[selectedTeacher];
-    if (!teacher || !teacher.agentId || !teacher.clientKey) {
-      setStatus("इस Teacher की Agent ID या Client Key उपलब्ध नहीं है।");
-      return;
-    }
-    if (!mount) {
-      setStatus("AI Teacher का video container नहीं मिला। index.html जाँचें।");
+    if (!teacher || !video) {
+      setStatus("AI Teacher Player उपलब्ध नहीं है।");
       return;
     }
 
-    const frame = document.createElement("iframe");
-    frame.title = teacher.name;
-    frame.setAttribute("allow","camera; microphone; autoplay; fullscreen; display-capture");
-    frame.setAttribute("allowfullscreen","");
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.style.width = "100%";
-    frame.style.height = "100%";
-    frame.style.minHeight = "inherit";
-    frame.style.border = "0";
-
-    didFrame = frame;
-    loading = true;
-    connected = false;
-    mount.replaceChildren(frame);
-    mount.classList.add("is-open");
+    busy = true;
+    if (playerWrap) playerWrap.hidden = false;
     updateUI();
-    setStatus(teacher.name + " वीडियो प्लेयर से कनेक्ट हो रही हैं...");
-    frame.srcdoc = makePlayerDocument(teacher);
-  }
+    setStatus(teacher.name + " का वीडियो कनेक्ट हो रहा है...");
 
-  function toggleTeacher() {
-    if (!isStudentLoggedIn()) {
-      setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
-      return;
-    }
-    if (didFrame) {
-      closeTeacher("AI Video Teacher बंद कर दी गई है। दोबारा चालू करने के लिए बटन दबाएँ।");
-    } else {
-      startTeacher();
-    }
-  }
+    try {
+      const sdk = await loadSdk();
+      const callbacks = {
+        onSrcObjectReady(stream) {
+          if (!video || !stream) return;
+          video.srcObject = stream;
+          video.muted = false;
+          const playResult = video.play();
+          if (playResult && typeof playResult.catch === "function") {
+            playResult.catch(error => {
+              console.warn("Video autoplay blocked:", error);
+              setStatus("वीडियो तैयार है। आवाज़/वीडियो चलाने के लिए वीडियो पर Play दबाएँ।");
+            });
+          }
+        },
+        onConnectionStateChange(state) {
+          const current = String(state || "").toLowerCase();
+          if (current === "connected") {
+            sessionOpen = true;
+            busy = false;
+            updateUI();
+            setStatus(teacher.name + " कनेक्ट हो गई हैं। वीडियो शुरू हो रहा है...");
+          } else if (current === "disconnected" || current === "closed") {
+            sessionOpen = false;
+            busy = false;
+            updateUI();
+            if (isStudentLoggedIn()) setStatus("D-ID कनेक्शन बंद हो गया। दोबारा चालू करें।");
+          } else {
+            setStatus(teacher.name + " कनेक्शन: " + state);
+          }
+        },
+        onError(error) {
+          console.error("D-ID SDK error:", error);
+          busy = false;
+          updateUI();
+          const detail = error && (error.message || error.name) ? String(error.message || error.name) : "Unknown error";
+          setStatus("D-ID त्रुटि: " + detail.slice(0, 180));
+        },
+        onVideoStateChange(state) {
+          console.log("D-ID video state:", state);
+        },
+        onNewMessage(messages) {
+          console.log("D-ID messages:", messages);
+        }
+      };
 
-  function chooseTeacher(next) {
-    if (!TEACHERS[next] || next === selectedTeacher) return;
-    if (didFrame) closeTeacher("पुरानी Teacher बंद हुई। नई Teacher चालू करने के लिए बटन दबाएँ।");
-    selectedTeacher = next;
-    updateUI();
-    setStatus(TEACHERS[next].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
-  }
+      manager = await sdk.createAgentManager(teacher.agentId, {
+        auth: { type: "key", clientKey: teacher.clientKey },
+        callbacks
+      });
 
-  window.addEventListener("message", event => {
-    if (!didFrame || event.source !== didFrame.contentWindow) return;
-    const data = event.data || {};
-    if (data.source !== "bp-did-player") return;
+      await manager.connect();
+      sessionOpen = true;
+      busy = false;
+      updateUI();
+      setStatus(teacher.name + " तैयार हैं। अब अपना सवाल पूछें।");
 
-    if (data.type === "script-loaded") {
-      setStatus(data.detail.teacherName + " की स्क्रिप्ट लोड हुई। Agent कनेक्शन की प्रतीक्षा है...");
-    } else if (data.type === "api-ready") {
-      setStatus(data.detail.teacherName + " तैयार हो रही हैं...");
-    } else if (data.type === "connection") {
-      const state = String(data.detail.state || "").toLowerCase();
-      if (state === "connected" || state === "completed") {
-        loading = false;
-        connected = true;
-        setStatus(data.detail.teacherName + " कनेक्ट हो गई हैं। अब बात शुरू करें।");
-      } else if (state === "connecting" || state === "new") {
-        loading = true;
-        setStatus(data.detail.teacherName + " कनेक्ट हो रही हैं...");
-      } else if (state === "disconnected" || state === "disconnecting") {
-        loading = false;
-        connected = false;
-        setStatus("कनेक्शन टूट गया है। बंद करके फिर चालू करें।");
-      } else if (state === "fail" || state === "closed") {
-        loading = false;
-        connected = false;
-        setStatus("D-ID कनेक्शन नहीं बन पाया। Agent status, Client Key और Allowed Domain जाँचें।");
+      // Trigger the configured agent greeting so the current one-tap start behaviour remains.
+      try {
+        await manager.chat("नमस्ते! कृपया हिंदी में अपना परिचय दें और विद्यार्थी का स्वागत करें।");
+      } catch (greetingError) {
+        console.warn("D-ID greeting:", greetingError);
+        setStatus(teacher.name + " कनेक्ट हैं। अपना सवाल लिखकर पूछें।");
       }
+    } catch (error) {
+      console.error("D-ID start error:", error);
+      const detail = error && (error.message || error.name) ? String(error.message || error.name) : "Network request failed";
+      await stopTeacher("D-ID कनेक्शन त्रुटि: " + detail.slice(0, 180) + "। Client Key, Agent ID और Allowed Domain जाँचें।");
+    } finally {
+      busy = false;
       updateUI();
-    } else if (data.type === "activity") {
-      const activity = String(data.detail.state || "").toUpperCase();
-      if (activity === "TALKING") setStatus(data.detail.teacherName + " बोल रही हैं...");
-      else if (activity === "LOADING") setStatus(data.detail.teacherName + " जवाब तैयार कर रही हैं...");
-      else if (activity === "IDLE" && connected) setStatus(data.detail.teacherName + " तैयार हैं। अपना सवाल पूछें।");
-    } else if (data.type === "error") {
-      loading = false;
-      connected = false;
+    }
+  }
+
+  async function askTeacher() {
+    const text = question && question.value.trim();
+    if (!text || !manager || !sessionOpen || busy) return;
+    busy = true;
+    updateUI();
+    setStatus("आपका सवाल Teacher तक भेजा जा रहा है...");
+    try {
+      await manager.chat(text);
+      question.value = "";
+      setStatus(TEACHERS[selectedTeacher].name + " जवाब दे रही हैं...");
+    } catch (error) {
+      console.error("D-ID chat error:", error);
+      setStatus("सवाल भेजने में समस्या: " + String(error.message || error).slice(0, 150));
+    } finally {
+      busy = false;
       updateUI();
-      setStatus("D-ID त्रुटि: " + (data.detail.message || "Agent error") + " — Agent/Key/Domain जाँचें।");
-    } else if (data.type === "script-error") {
-      loading = false;
-      updateUI();
-      setStatus("D-ID script लोड नहीं हुई। Internet, Client Key और Allowed Domain जाँचें।");
-    } else if (data.type === "api-timeout") {
-      loading = false;
-      updateUI();
-      setStatus("D-ID API शुरू नहीं हुई। पेज Refresh करें और D-ID Agent/Domain जाँचें।");
+    }
+  }
+
+  async function chooseTeacher(nextTeacher) {
+    if (!TEACHERS[nextTeacher] || nextTeacher === selectedTeacher) return;
+    if (sessionOpen || manager || busy) {
+      await stopTeacher("पुरानी Teacher बंद हुई। अब " + TEACHERS[nextTeacher].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
+    }
+    selectedTeacher = nextTeacher;
+    updateUI();
+    setStatus(TEACHERS[nextTeacher].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
+  }
+
+  if (launchBtn) launchBtn.addEventListener("click", () => {
+    if (sessionOpen || manager) stopTeacher("AI Video Teacher बंद कर दी गई हैं। दोबारा चालू करने के लिए बटन दबाएँ।");
+    else startTeacher();
+  });
+  if (girlBtn) girlBtn.addEventListener("click", () => chooseTeacher("girl"));
+  if (manBtn) manBtn.addEventListener("click", () => chooseTeacher("man"));
+  if (askBtn) askBtn.addEventListener("click", askTeacher);
+  if (question) question.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      askTeacher();
     }
   });
 
-  if (launchBtn) launchBtn.addEventListener("click", toggleTeacher);
-  if (girlBtn) girlBtn.addEventListener("click", () => chooseTeacher("girl"));
-  if (manBtn) manBtn.addEventListener("click", () => chooseTeacher("man"));
-
   function enforceStudentOnly() {
     if (!isStudentLoggedIn()) {
-      if (didFrame) closeTeacher("Student Login समाप्त हुआ। AI Video Teacher बंद कर दी गई है।");
+      if (manager || sessionOpen || busy) stopTeacher("Student Login समाप्त हुआ। AI Video Teacher बंद कर दी गई हैं।");
       if (launchBtn) launchBtn.disabled = true;
-      setStatus("AI Video Teacher चलाने के लिए Student Login करें।");
     } else {
       updateUI();
-      if (!didFrame) setStatus(TEACHERS[selectedTeacher].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
+      if (!sessionOpen && !busy) setStatus(TEACHERS[selectedTeacher].name + " चुनी गई हैं। चालू करने के लिए बटन दबाएँ।");
     }
   }
 
-  if (studentDashboard) {
-    new MutationObserver(enforceStudentOnly).observe(studentDashboard,{
-      attributes:true,attributeFilter:["class"]
-    });
-  }
-  if (appMain) {
-    new MutationObserver(enforceStudentOnly).observe(appMain,{
-      attributes:true,attributeFilter:["class"]
-    });
-  }
+  if (studentDashboard) new MutationObserver(enforceStudentOnly).observe(studentDashboard, {
+    attributes: true, attributeFilter: ["class"]
+  });
+  if (appMain) new MutationObserver(enforceStudentOnly).observe(appMain, {
+    attributes: true, attributeFilter: ["class"]
+  });
+  window.addEventListener("pagehide", () => {
+    if (manager) void manager.disconnect();
+  });
 
   updateUI();
   enforceStudentOnly();
