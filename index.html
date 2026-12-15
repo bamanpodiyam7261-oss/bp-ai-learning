@@ -95,32 +95,54 @@
   }
 }
 </style>
+
+<style>
+/* BP AI Learning Digital Library */
+.bp-library-section{margin-top:30px}
+.bp-library-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.bp-library-heading h2{margin:6px 0}
+.bp-library-heading p{margin:6px 0;line-height:1.55}
+.bp-library-subtitle{opacity:.78;font-size:.94rem}
+.bp-library-count{border:1px solid rgba(125,145,180,.35);border-radius:999px;padding:8px 13px;font-weight:800;white-space:nowrap}
+.bp-library-search-label{display:block;font-weight:700;margin:14px 0 7px}
+.bp-library-search{width:100%;max-width:560px;min-height:48px;padding:12px 14px;border:1px solid rgba(125,145,180,.45);border-radius:12px;box-sizing:border-box}
+.bp-book-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:18px}
+.bp-book-card{min-width:0;padding:18px;border:1px solid rgba(125,145,180,.28);border-radius:18px;background:rgba(125,145,180,.07);display:flex;flex-direction:column;gap:9px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.bp-book-icon{font-size:30px}
+.bp-book-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:.68rem;font-weight:800;letter-spacing:.05em;opacity:.78}
+.bp-book-meta span{padding:4px 8px;border-radius:999px;background:rgba(125,145,180,.13)}
+.bp-book-card h3{font-size:1.08rem;margin:2px 0 0}
+.bp-book-card h4{font-size:.94rem;margin:0;opacity:.82}
+.bp-book-card p{font-size:.9rem;line-height:1.5;flex:1;margin:3px 0 8px}
+.bp-book-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.bp-book-actions a{display:flex;justify-content:center;align-items:center;text-align:center;min-height:44px;padding:10px 12px;border-radius:11px;text-decoration:none;font-weight:700;box-sizing:border-box}
+.bp-book-actions a.outline{border:1px solid currentColor}
+.bp-library-note{font-size:.84rem;opacity:.75;margin-top:16px;line-height:1.5}
+@media(max-width:520px){.bp-book-grid{grid-template-columns:1fr}.bp-library-heading{display:block}.bp-library-count{display:inline-block;margin-top:8px}}
+</style>
+
 </head>
 
 <body>
 
-<header class="bp-premium-header">
-  <a class="bp-header-logo" href="/" aria-label="BP AI Learning Home">
+<header>
+  <a class="brand" href="/">
     <img src="/bp-logo.png" class="bp-3d-logo" alt="BP Logo">
+    <span>
+      <b>BP AI Learning</b>
+      <small>Learn. Practice. Grow.</small>
+    </span>
   </a>
-  <a class="brand bp-header-brand" href="/">
-    <span class="bp-header-title"><b><span class="bp-title-bp">BP</span> <span class="bp-title-ai">AI</span> <span class="bp-title-learning">Learning</span></b></span>
-    <small>Learn. Practice. Grow.</small>
-  </a>
-  <div class="bp-header-actions">
-    <img src="/bp-logo.png" class="bp-header-emblem" alt="BP emblem">
-    <button id="logoutBtn" class="outline hidden">⇥ Logout</button>
-  </div>
+  <button id="logoutBtn" class="outline hidden">Logout</button>
 </header>
 
 <section id="welcomePage" class="section">
-  <div class="hero bp-showcase-hero bp-login-hero">
-    <div class="bp-hero-copy">
+  <div class="hero">
+    <div>
       <span class="eyebrow">WELCOME TO BP AI LEARNING</span>
-      <h1>सीखने की नई शुरुआत,<br><i>आपके अपने अंदाज़ में।</i></h1>
-      <p>फ्री कोर्स सीखें और AI Tutor से सवाल पूछें।</p>
+      <h1>सीखने की नई शुरुआत</h1>
+      <p>अपनी भाषा में सीखें और AI Tutor की सहायता लें।</p>
     </div>
-    <img class="bp-hero-robot" src="/bp-ai-robot.png" alt="BP AI Learning रोबोट शिक्षक">
   </div>
 
   <div class="adminform">
@@ -139,16 +161,18 @@
       <a href="#bpScriptEditor">AI Script Editor</a>
       <a href="#bp3dStudio">AI Speaking Studio</a>
       <a href="#courses">Courses</a>
+      <a href="#digitalLibrary">Digital Library</a>
       <a href="#bpStudentHelpDesk">AI Help Desk</a>
     </nav>
 
-    <div class="hero bp-showcase-hero bp-student-hero">
-      <div class="bp-hero-copy">
+    <div class="hero">
+      <div>
         <span class="eyebrow">YOUR PERSONAL LEARNING SPACE</span>
-        <h1>सीखने की नई शुरुआत,<br><i>आपके अपने अंदाज़ में।</i></h1>
+        <h1>सीखने की नई शुरुआत,<br>
+          <i>आपके अपने अंदाज़ में।</i>
+        </h1>
         <p>फ्री कोर्स सीखें और AI Tutor से सवाल पूछें।</p>
       </div>
-      <img class="bp-hero-robot" src="/bp-ai-robot.png" alt="BP AI Learning रोबोट शिक्षक">
     </div>
 
     <!-- COURSES -->
@@ -158,6 +182,97 @@
       <div id="courseGrid" class="grid">
         <p>Loading courses...</p>
       </div>
+    </section>
+
+    <!-- BP AI LEARNING DIGITAL LIBRARY -->
+    <section class="section bp-library-section" id="digitalLibrary">
+      <div class="bp-library-heading">
+        <div>
+          <span class="eyebrow">BP AI LEARNING LIBRARY</span>
+          <h2>Digital Library | डिजिटल पुस्तकालय</h2>
+          <p>अपनी पसंद की किताब चुनें। सभी पुस्तकें हिंदी और English दोनों भाषाओं में हैं।</p>
+          <p class="bp-library-subtitle">Choose a book to read online or download as a PDF. Every book includes Hindi and English content.</p>
+        </div>
+        <span class="bp-library-count">6 BOOKS</span>
+      </div>
+      <label class="bp-library-search-label" for="bpBookSearch">किताब खोजें | Search books</label>
+      <input id="bpBookSearch" class="bp-library-search" type="search" placeholder="विषय या किताब का नाम लिखें... / Search by subject or title">
+      <div class="bp-book-grid" id="bpBookGrid">
+
+      <article class="bp-book-card" data-search="सामान्य विज्ञान general science physics, chemistry, biology and environment विज्ञान">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>सामान्य विज्ञान</h3>
+        <h4>General Science</h4>
+        <p>Physics, Chemistry, Biology and Environment</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/01_General_Science_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/01_General_Science_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+
+      <article class="bp-book-card" data-search="डिजिटल सुरक्षा digital safety privacy, passwords, phishing and online payments सुरक्षा साइबर">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>डिजिटल सुरक्षा</h3>
+        <h4>Digital Safety</h4>
+        <p>Privacy, passwords, phishing and online payments</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/02_Digital_Safety_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/02_Digital_Safety_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+
+      <article class="bp-book-card" data-search="वेबसाइट डेवलपमेंट web development html, css, javascript, backend and deployment वेबसाइट कोड">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>वेबसाइट डेवलपमेंट</h3>
+        <h4>Web Development</h4>
+        <p>HTML, CSS, JavaScript, backend and deployment</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/03_Web_Development_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/03_Web_Development_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+
+      <article class="bp-book-card" data-search="अंग्रेज़ी बोलना english speaking basics grammar, vocabulary, pronunciation and conversation अंग्रेजी">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>अंग्रेज़ी बोलना</h3>
+        <h4>English Speaking Basics</h4>
+        <p>Grammar, vocabulary, pronunciation and conversation</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/04_English_Speaking_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/04_English_Speaking_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+
+      <article class="bp-book-card" data-search="ai और मशीन लर्निंग ai and machine learning data, models, deep learning and responsible ai कृत्रिम बुद्धिमत्ता">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>AI और मशीन लर्निंग</h3>
+        <h4>AI and Machine Learning</h4>
+        <p>Data, models, deep learning and responsible AI</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/05_AI_Machine_Learning_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/05_AI_Machine_Learning_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+
+      <article class="bp-book-card" data-search="कंप्यूटर की बुनियादी जानकारी computer basics hardware, software, internet and troubleshooting कंप्यूटर">
+        <div class="bp-book-icon" aria-hidden="true">📘</div>
+        <div class="bp-book-meta"><span>HINDI + ENGLISH</span><span>PDF BOOK</span></div>
+        <h3>कंप्यूटर की बुनियादी जानकारी</h3>
+        <h4>Computer Basics</h4>
+        <p>Hardware, software, internet and troubleshooting</p>
+        <div class="bp-book-actions">
+          <a class="primary" href="/books/06_Computer_Basics_Hindi_English.pdf" target="_blank" rel="noopener">Read Book / पढ़ें</a>
+          <a class="outline" href="/books/06_Computer_Basics_Hindi_English.pdf" download>Download / डाउनलोड</a>
+        </div>
+      </article>
+      </div>
+      <p id="bpBookEmpty" class="hidden">कोई किताब नहीं मिली। दूसरी खोज लिखें। / No books found. Try another search.</p>
+      <p class="bp-library-note">नोट: किताबें PDF के रूप में खुलेंगी। पढ़ने के लिए इंटरनेट कनेक्शन आवश्यक है। / Note: Books open as PDFs and require an internet connection.</p>
     </section>
 
     <!-- AI TUTOR -->
@@ -494,8 +609,28 @@
   catch (error) { console.error('LiveKit client could not load', error); }
 </script>
 <script src="/app.js"></script>
-  <script src="/student-records-addon.js"></script> 
-  
+
+<script>
+(() => {
+  const search = document.getElementById("bpBookSearch");
+  const grid = document.getElementById("bpBookGrid");
+  const empty = document.getElementById("bpBookEmpty");
+  if (!search || !grid) return;
+  const cards = Array.from(grid.querySelectorAll(".bp-book-card"));
+  search.addEventListener("input", () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    let visible = 0;
+    cards.forEach(card => {
+      const match = (card.dataset.search || card.textContent).toLocaleLowerCase().includes(query);
+      card.hidden = !match;
+      if (match) visible++;
+    });
+    if (empty) empty.classList.toggle("hidden", visible !== 0);
+  });
+})();
+</script>
+
+
 <!-- D-ID AI Teacher: manual launch, student-only, cleaned up on logout -->
 <script>
 (() => {
@@ -523,7 +658,6 @@
   const girlBtn = document.getElementById("bpDidGirlBtn");
   const manBtn = document.getElementById("bpDidManBtn");
   const sectionStatus = document.getElementById("bpDidTeacherSectionStatus");
-  const didTeacherSection = document.getElementById("bpDidTeacherSection");
 
   function isStudentLoggedIn() {
     return !!studentDashboard &&
@@ -645,14 +779,7 @@
   });
 
   function enforceStudentOnly() {
-    const studentLoggedIn = isStudentLoggedIn();
-
-    // AI Video Teacher section is visible only to students, never to Admin.
-    if (didTeacherSection) {
-      didTeacherSection.classList.toggle("hidden", !studentLoggedIn);
-    }
-
-    if (!studentLoggedIn) {
+    if (!isStudentLoggedIn()) {
       if (didScript || widgetActive) removeDidWidget();
       if (launchBtn) launchBtn.disabled = true;
       setStatus("AI Teacher चलाने के लिए Student Login करें।");
