@@ -134,6 +134,35 @@ label{color:#eaf2ff!important}p,small{color:inherit}
 @media(max-width:380px){.bp-header-centered .bp-3d-logo{width:38px!important;height:38px!important}.bp-header-title{font-size:16px!important}.bp-header-title-wrap small{font-size:8px!important}#logoutBtn{font-size:10px!important;padding:6px 7px!important}}
 </style>
 
+
+<style id="bp-header-mobile-alignment-fix">
+/* Keep the logo on the left, title truly centered, and logout on the right. */
+.bp-header-centered{position:sticky!important;isolation:isolate!important}
+.bp-header-centered .brand{position:static!important;display:flex!important;justify-content:flex-start!important;align-items:center!important;flex:0 1 auto!important;width:auto!important;max-width:24%!important;min-width:0!important}
+.bp-header-centered .bp-3d-logo{display:block!important;margin:0!important;object-position:left center!important}
+.bp-header-title-wrap{left:50%!important;right:auto!important;z-index:1!important;max-width:58vw!important;overflow:visible!important}
+.bp-header-title{display:block!important;font-weight:900!important}
+.bp-header-centered #logoutBtn{flex:0 0 auto!important;margin-left:auto!important;z-index:3!important;white-space:nowrap!important}
+@media(max-width:650px){
+ .bp-header-centered{min-height:86px!important;padding:8px 12px!important;gap:8px!important}
+ .bp-header-centered .brand{max-width:56px!important;flex:0 0 56px!important}
+ .bp-header-centered .bp-3d-logo{width:46px!important;height:46px!important}
+ .bp-header-title-wrap{max-width:calc(100vw - 170px)!important}
+ .bp-header-title{font-size:clamp(16px,4.2vw,24px)!important;letter-spacing:-.4px!important}
+ .bp-header-title-wrap small{font-size:clamp(8px,2vw,10px)!important;letter-spacing:1px!important}
+ .bp-header-centered #logoutBtn{font-size:11px!important;padding:7px 9px!important;min-height:36px!important}
+}
+@media(max-width:380px){
+ .bp-header-centered{gap:5px!important;padding-inline:8px!important}
+ .bp-header-centered .brand{flex-basis:42px!important;max-width:42px!important}
+ .bp-header-centered .bp-3d-logo{width:38px!important;height:38px!important}
+ .bp-header-title-wrap{max-width:calc(100vw - 135px)!important}
+ .bp-header-title{font-size:15px!important}
+ .bp-header-title-wrap small{font-size:7px!important}
+ .bp-header-centered #logoutBtn{font-size:10px!important;padding:6px 7px!important}
+}
+</style>
+
 </head>
 
 <body>
