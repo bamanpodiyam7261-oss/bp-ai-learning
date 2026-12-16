@@ -30,8 +30,14 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
     );
   `);
 
+  // Add the optional photo column safely for databases created by older deployments.
+  const profileColumns = db.prepare("PRAGMA table_info(student_profiles)").all().map(c => c.name);
+  if (!profileColumns.includes('photo_data')) {
+    db.exec("ALTER TABLE student_profiles ADD COLUMN photo_data TEXT NOT NULL DEFAULT ''");
+  }
+
   const getProfile = db.prepare(`
-    SELECT phone,dob,gender,guardian,enrollment,district,state,address,updated_at
+    SELECT phone,dob,gender,guardian,enrollment,district,state,address,photo_data,updated_at
     FROM student_profiles WHERE user_id=?
   `);
 
@@ -44,7 +50,7 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
 
     const profile = getProfile.get(userId) || {
       phone:'',dob:'',gender:'',guardian:'',enrollment:'',
-      district:'',state:'',address:'',updated_at:null
+      district:'',state:'',address:'',photo_data:'',updated_at:null
     };
 
     const courses = db.prepare(`
@@ -99,27 +105,31 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
       enrollment:String(b.enrollment||'').trim(),
       district:String(b.district||'').trim(),
       state:String(b.state||'').trim(),
-      address:String(b.address||'').trim()
+      address:String(b.address||'').trim(),
+      photo_data:String(b.photoData||'').trim()
     };
-    const limits = {phone:30,dob:10,gender:20,guardian:120,enrollment:80,district:100,state:100,address:240};
+    const limits = {phone:30,dob:10,gender:20,guardian:120,enrollment:80,district:100,state:100,address:240,photo_data:400000};
     for (const [key,value] of Object.entries(fields)) {
       if (value.length > limits[key]) return res.status(400).json({error:`${key} की जानकारी बहुत लंबी है।`});
     }
     if (fields.dob && !/^\d{4}-\d{2}-\d{2}$/.test(fields.dob)) {
       return res.status(400).json({error:'जन्मतिथि सही दर्ज करें।'});
     }
+    if (fields.photo_data && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(fields.photo_data)) {
+      return res.status(400).json({error:'फोटो केवल JPG, PNG या WEBP फॉर्मेट में अपलोड करें।'});
+    }
     if (fields.gender && !['पुरुष','महिला','अन्य'].includes(fields.gender)) {
       return res.status(400).json({error:'लिंग का विकल्प सही चुनें।'});
     }
     db.prepare(`
       INSERT INTO student_profiles
-      (user_id,phone,dob,gender,guardian,enrollment,district,state,address,updated_at)
-      VALUES (@user_id,@phone,@dob,@gender,@guardian,@enrollment,@district,@state,@address,CURRENT_TIMESTAMP)
+      (user_id,phone,dob,gender,guardian,enrollment,district,state,address,photo_data,updated_at)
+      VALUES (@user_id,@phone,@dob,@gender,@guardian,@enrollment,@district,@state,@address,@photo_data,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET
         phone=excluded.phone,dob=excluded.dob,gender=excluded.gender,
         guardian=excluded.guardian,enrollment=excluded.enrollment,
         district=excluded.district,state=excluded.state,address=excluded.address,
-        updated_at=CURRENT_TIMESTAMP
+        photo_data=excluded.photo_data,updated_at=CURRENT_TIMESTAMP
     `).run({user_id:req.user.id,...fields});
     res.json({ok:true,message:'प्रोफाइल सेव हो गई।'});
   });
