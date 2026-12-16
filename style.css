@@ -1693,3 +1693,29 @@ footer {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+/* Student dashboard center alignment */
+#bpStudentRecordPanel,
+#bpStudentRecordPanel .bp-record-grid,
+#bpStudentRecordPanel .bp-record-section {
+  text-align: center;
+}
+
+#bpStudentRecordPanel .bp-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-content: center;
+  justify-items: center;
+  gap: 16px;
+}
+
+#bpStudentRecordPanel .bp-record-grid > * {
+  width: 100%;
+  max-width: 360px;
+  margin-inline: auto;
+}
+
+@media (max-width: 600px) {
+  #bpStudentRecordPanel .bp-record-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
