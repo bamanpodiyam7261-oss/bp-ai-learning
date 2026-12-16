@@ -15,6 +15,12 @@
       bpProfileDistrict:p.district, bpProfileState:p.state, bpProfileAddress:p.address
     };
     for (const [id,value] of Object.entries(fields)) if ($(id)) $(id).value = value || "";
+    window.bpStudentPhotoData = p.photo_data || "";
+    const photoPreview = $("bpProfilePhotoPreview");
+    if (photoPreview) {
+      if (p.photo_data) { photoPreview.src = p.photo_data; photoPreview.hidden = false; }
+      else { photoPreview.removeAttribute("src"); photoPreview.hidden = true; }
+    }
 
     if ($("bpStudentRecordSummary")) {
       $("bpStudentRecordSummary").innerHTML = `
@@ -40,6 +46,25 @@
     catch(e) { setText("bpStudentRecordMsg",e.message); }
   }
 
+  window.bpStudentPhotoData = "";
+  const photoInput = $("bpProfilePhoto");
+  if (photoInput) photoInput.addEventListener("change", () => {
+    const file = photoInput.files && photoInput.files[0];
+    if (!file) { window.bpStudentPhotoData = ""; return; }
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 280000) {
+      photoInput.value = "";
+      setText("bpStudentRecordMsg", "फोटो JPG/PNG/WEBP हो और 280 KB से छोटी हो।");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      window.bpStudentPhotoData = String(reader.result || "");
+      const preview = $("bpProfilePhotoPreview");
+      if (preview) { preview.src = window.bpStudentPhotoData; preview.hidden = false; }
+    };
+    reader.readAsDataURL(file);
+  });
+
   if ($("bpStudentProfileForm")) $("bpStudentProfileForm").addEventListener("submit", async e => {
     e.preventDefault();
     const body = {
@@ -50,7 +75,8 @@
     };
     try {
       const result = await api("/api/student/profile",{method:"PUT",body:JSON.stringify(body)});
-      setText("bpStudentRecordMsg",result.message || "प्रोफाइल सेव हो गई।");
+      window.bpStudentPhotoData = "";
+      setText("bpStudentRecordMsg",result.message || "प्रोफाइल सेव हो गई। अब यह Admin Dashboard में दिखाई देगी।");
       await loadMyRecord();
     } catch(e) { setText("bpStudentRecordMsg",e.message); }
   });
@@ -65,6 +91,7 @@
       const certificateRows=r.certificates.map(c=>`<tr><td>${escHtml(c.course_title)}</td><td>${escHtml(c.certificate_code)}</td><td>${Number(c.percentage).toFixed(2)}%</td><td>${escHtml(c.grade)}</td><td>${escHtml(c.status)}</td><td>${escHtml(c.issued_at)}</td></tr>`).join('');
       return `<section class="student"><h2>${index+1}. ${escHtml(r.student.name)}</h2>
         <p><b>Email:</b> ${escHtml(r.student.email)} &nbsp; <b>Account created:</b> ${escHtml(r.student.created_at)}</p>
+        ${p.photo_data ? `<p><img src="${p.photo_data}" alt="Student photo" style="width:80px;height:80px;object-fit:cover"></p>` : ''}
         <h3>प्रोफाइल</h3><p><b>मोबाइल:</b> ${escHtml(p.phone||'—')} | <b>जन्मतिथि:</b> ${escHtml(p.dob||'—')} | <b>लिंग:</b> ${escHtml(p.gender||'—')}</p>
         <p><b>अभिभावक:</b> ${escHtml(p.guardian||'—')} | <b>Enrollment:</b> ${escHtml(p.enrollment||'—')}</p>
         <p><b>जिला:</b> ${escHtml(p.district||'—')} | <b>राज्य:</b> ${escHtml(p.state||'—')}</p><p><b>पता:</b> ${escHtml(p.address||'—')}</p>
