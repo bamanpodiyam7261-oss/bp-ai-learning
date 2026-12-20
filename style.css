@@ -1824,3 +1824,10 @@ footer small,footer span{color:#a9c3dc!important}
  #bpStudentRecordPanel #bpStudentRecordSummary.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  #bpStudentRecordPanel #bpStudentRecordCourses,#bpStudentRecordPanel #bpStudentRecordQuizzes,#bpStudentRecordPanel #bpStudentRecordAttendance,#bpStudentRecordPanel #bpStudentRecordCertificates{grid-template-columns:minmax(0,1fr)}
 }
+
+
+/* Student record export controls */
+.bp-record-export-actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px;justify-content:center}
+.bp-record-export-actions button{flex:1 1 220px;max-width:100%;min-height:46px}
+#bpAdminRecordDetail .bp-record-card{overflow-wrap:anywhere}
+@media(max-width:600px){.bp-record-export-actions{flex-direction:column}.bp-record-export-actions button{width:100%;flex-basis:auto}}

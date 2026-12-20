@@ -56,3 +56,11 @@ Deploy the Node app to a Node-compatible host with persistent disk storage. SQLi
 - Add admin edit/publish UI, course uploads/video hosting, quizzes, certificates and analytics.
 - Review local privacy, consumer and education requirements.
 - Add automated tests and security review. This starter is a foundation, not a certified production service.
+
+
+## Student records, exports, and persistent storage
+
+- Student profiles are stored in SQLite (`student_profiles`) and are linked to the authenticated student account. Admins can search and view records in the Admin dashboard.
+- Admin exports: Excel-compatible student register (`.xls`), combined Word-compatible records (`.doc`), and printable PDF. Each student's detail view also has an individual Word-compatible download. Word/Excel files are generated as Office-readable HTML documents, so Microsoft Word/Excel can open them.
+- For Render deployment, attach a **Persistent Disk** and set `DATABASE_PATH` to a file inside its mount path, for example `/var/data/bp-learning.sqlite`. Without a persistent disk, local SQLite data on a typical ephemeral deployment may be lost on redeploy/restart.
+- Keep a separate scheduled backup of the database file and test restoring it. Do not upload `.env`, database files, identity documents, or student personal data to the public GitHub repository.

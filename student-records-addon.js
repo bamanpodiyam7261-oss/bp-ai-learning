@@ -129,6 +129,34 @@
       <script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script></body></html>`;
   }
 
+  function downloadBlob(content, type, filename) {
+    const blob = new Blob([content], {type});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href=url; a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }
+  function exportAllStudentsExcel(records) {
+    const rows = records.map((r,i)=>{
+      const p=r.profile||{};
+      return `<tr><td>${i+1}</td><td>${safe(r.student.name)}</td><td>${safe(r.student.email)}</td><td>${safe(p.phone||'')}</td><td>${safe(p.dob||'')}</td><td>${safe(p.gender||'')}</td><td>${safe(p.guardian||'')}</td><td>${safe(p.enrollment||'')}</td><td>${safe(p.district||'')}</td><td>${safe(p.state||'')}</td><td>${safe(p.address||'')}</td><td>${r.courses.filter(c=>Number(c.completed)===1).length}</td><td>${r.quizzes.length}</td><td>${r.attendance.length}</td><td>${r.certificates.filter(c=>c.status==='valid').length}</td></tr>`;
+    }).join('');
+    const html=`<!doctype html><html><head><meta charset="utf-8"></head><body><h2>BP AI Learning - Student Register</h2><table border="1"><thead><tr><th>क्रमांक</th><th>नाम</th><th>Email</th><th>मोबाइल</th><th>जन्मतिथि</th><th>लिंग</th><th>अभिभावक</th><th>Enrollment</th><th>जिला</th><th>राज्य</th><th>पता</th><th>पूरे कोर्स</th><th>Quiz प्रयास</th><th>उपस्थिति</th><th>मान्य प्रमाण-पत्र</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    downloadBlob('\ufeff'+html,'application/vnd.ms-excel;charset=utf-8','BP-AI-Learning-Student-Register.xls');
+  }
+  function exportStudentWord(record) {
+    const html=recordPrintHtml([record],new Date().toLocaleString('hi-IN'));
+    downloadBlob('\ufeff'+html,'application/msword;charset=utf-8',`BP-Student-${String(record.profile?.enrollment||record.student.id).replace(/[^a-z0-9_-]/gi,'_')}.doc`);
+  }
+  async function exportAllStudentsWord() {
+    const data=await api('/api/admin/student-records/export');
+    const html=recordPrintHtml(data.records||[],data.generatedAt||new Date().toISOString());
+    downloadBlob('\ufeff'+html,'application/msword;charset=utf-8','BP-AI-Learning-All-Student-Records.doc');
+  }
+  async function exportAllStudentsExcelAction() {
+    const data=await api('/api/admin/student-records/export');
+    exportAllStudentsExcel(data.records||[]);
+  }
   async function exportAllStudentsPdf() {
     const button=$("bpExportAllStudentPdf");
     if(button) button.disabled=true;
@@ -162,6 +190,7 @@
       <h4>Quiz</h4>${quizzes||'<p>कोई रिकॉर्ड नहीं।</p>'}
       <h4>उपस्थिति</h4>${attendance||'<p>कोई रिकॉर्ड नहीं।</p>'}
       <h4>प्रमाण-पत्र</h4>${certs||'<p>कोई रिकॉर्ड नहीं।</p>'}
+      <div class="bp-record-card"><button type="button" id="bpExportThisStudentWord">📝 इस विद्यार्थी का Word रिकॉर्ड डाउनलोड करें</button></div>
       <form id="bpAttendanceForm" class="bp-record-grid bp-record-card">
         <h4 class="bp-record-wide">उपस्थिति दर्ज / अपडेट करें</h4>
         <label>तारीख<input id="bpAttendanceDate" type="date" required value="${new Date().toISOString().slice(0,10)}"></label>
@@ -169,6 +198,7 @@
         <label class="bp-record-wide">नोट<textarea id="bpAttendanceNotes" maxlength="300"></textarea></label>
         <button class="primary" type="submit">उपस्थिति सेव करें</button><span id="bpAttendanceMsg" role="status"></span>
       </form>`;
+    $("bpExportThisStudentWord")?.addEventListener("click",()=>exportStudentWord(record));
     $("bpAttendanceForm").addEventListener("submit",async e=>{
       e.preventDefault();
       try {
@@ -197,11 +227,18 @@
   if ($("bpRecordSearchBtn")) $("bpRecordSearchBtn").addEventListener("click",searchAdminStudents);
   if ($("bpRecordSearch")) $("bpRecordSearch").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();searchAdminStudents();}});
   if ($("bpAdminStudentRecords")) {
-    const exportBtn=document.createElement("button");
-    exportBtn.type="button"; exportBtn.id="bpExportAllStudentPdf";
-    exportBtn.className="primary"; exportBtn.textContent="📄 सभी विद्यार्थियों का एक PDF डाउनलोड करें";
-    exportBtn.addEventListener("click",exportAllStudentsPdf);
-    $("bpAdminStudentRecords").insertBefore(exportBtn,$("bpRecordSearch"));
+    const actions=document.createElement("div"); actions.className="bp-record-export-actions";
+    const buttons=[
+      ["bpExportAllStudentExcel","📊 Excel रजिस्टर डाउनलोड",exportAllStudentsExcelAction],
+      ["bpExportAllStudentWord","📝 सभी रिकॉर्ड Word में डाउनलोड",exportAllStudentsWord],
+      ["bpExportAllStudentPdf","📄 सभी रिकॉर्ड PDF में डाउनलोड",exportAllStudentsPdf]
+    ];
+    for (const [id,label,handler] of buttons) {
+      const btn=document.createElement("button"); btn.type="button"; btn.id=id; btn.className="primary"; btn.textContent=label;
+      btn.addEventListener("click",async()=>{btn.disabled=true;try{await handler();}catch(e){alert(e.message||"डाउनलोड नहीं हो पाया।");}finally{btn.disabled=false;}});
+      actions.appendChild(btn);
+    }
+    $("bpAdminStudentRecords").insertBefore(actions,$("bpRecordSearch"));
   }
 
   // Called by the existing app's updateAuth() after student login.

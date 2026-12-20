@@ -27,7 +27,9 @@ app.set("trust proxy", 1);
 // DATABASE
 // --------------------
 
-const db = new Database(path.join(__dirname, "bp-learning.sqlite"));
+// On Render, set DATABASE_PATH to a file on a Persistent Disk (e.g. /var/data/bp-learning.sqlite).
+const dbPath = process.env.DATABASE_PATH || path.join(__dirname, "bp-learning.sqlite");
+const db = new Database(dbPath);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
