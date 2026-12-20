@@ -32,12 +32,12 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
 
   // Add the optional photo column safely for databases created by older deployments.
   const profileColumns = db.prepare("PRAGMA table_info(student_profiles)").all().map(c => c.name);
-  if (!profileColumns.includes('photo_data')) {
-    db.exec("ALTER TABLE student_profiles ADD COLUMN photo_data TEXT NOT NULL DEFAULT ''");
+  for (const [column, type] of [['photo_data','TEXT NOT NULL DEFAULT \'\''],['signature_data','TEXT NOT NULL DEFAULT \'\''],['document_data','TEXT NOT NULL DEFAULT \'\''],['document_name','TEXT NOT NULL DEFAULT \'\'']]) {
+    if (!profileColumns.includes(column)) db.exec(`ALTER TABLE student_profiles ADD COLUMN ${column} ${type}`);
   }
 
   const getProfile = db.prepare(`
-    SELECT phone,dob,gender,guardian,enrollment,district,state,address,photo_data,updated_at
+    SELECT phone,dob,gender,guardian,enrollment,district,state,address,photo_data,signature_data,document_data,document_name,updated_at
     FROM student_profiles WHERE user_id=?
   `);
 
@@ -50,7 +50,7 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
 
     const profile = getProfile.get(userId) || {
       phone:'',dob:'',gender:'',guardian:'',enrollment:'',
-      district:'',state:'',address:'',photo_data:'',updated_at:null
+      district:'',state:'',address:'',photo_data:'',signature_data:'',document_data:'',document_name:'',updated_at:null
     };
 
     const courses = db.prepare(`
@@ -106,9 +106,12 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
       district:String(b.district||'').trim(),
       state:String(b.state||'').trim(),
       address:String(b.address||'').trim(),
-      photo_data:String(b.photoData||'').trim()
+      photo_data:String(b.photoData||'').trim(),
+      signature_data:String(b.signatureData||'').trim(),
+      document_data:String(b.documentData||'').trim(),
+      document_name:String(b.documentName||'').trim()
     };
-    const limits = {phone:30,dob:10,gender:20,guardian:120,enrollment:80,district:100,state:100,address:240,photo_data:400000};
+    const limits = {phone:30,dob:10,gender:20,guardian:120,enrollment:80,district:100,state:100,address:240,photo_data:400000,signature_data:220000,document_data:1500000,document_name:120};
     for (const [key,value] of Object.entries(fields)) {
       if (value.length > limits[key]) return res.status(400).json({error:`${key} की जानकारी बहुत लंबी है।`});
     }
@@ -118,18 +121,21 @@ module.exports = function registerStudentRecordRoutes(app, { db, auth, admin, va
     if (fields.photo_data && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(fields.photo_data)) {
       return res.status(400).json({error:'फोटो केवल JPG, PNG या WEBP फॉर्मेट में अपलोड करें।'});
     }
+    if (fields.signature_data && !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(fields.signature_data)) return res.status(400).json({error:'हस्ताक्षर JPG, PNG या WEBP में अपलोड करें।'});
+    if (fields.document_data && !/^data:(?:application\/pdf|image\/(?:jpeg|png|webp));base64,[A-Za-z0-9+/]+={0,2}$/.test(fields.document_data)) return res.status(400).json({error:'दस्तावेज़ PDF या JPG/PNG/WEBP होना चाहिए।'});
     if (fields.gender && !['पुरुष','महिला','अन्य'].includes(fields.gender)) {
       return res.status(400).json({error:'लिंग का विकल्प सही चुनें।'});
     }
     db.prepare(`
       INSERT INTO student_profiles
-      (user_id,phone,dob,gender,guardian,enrollment,district,state,address,photo_data,updated_at)
-      VALUES (@user_id,@phone,@dob,@gender,@guardian,@enrollment,@district,@state,@address,@photo_data,CURRENT_TIMESTAMP)
+      (user_id,phone,dob,gender,guardian,enrollment,district,state,address,photo_data,signature_data,document_data,document_name,updated_at)
+      VALUES (@user_id,@phone,@dob,@gender,@guardian,@enrollment,@district,@state,@address,@photo_data,@signature_data,@document_data,@document_name,CURRENT_TIMESTAMP)
       ON CONFLICT(user_id) DO UPDATE SET
         phone=excluded.phone,dob=excluded.dob,gender=excluded.gender,
         guardian=excluded.guardian,enrollment=excluded.enrollment,
         district=excluded.district,state=excluded.state,address=excluded.address,
-        photo_data=excluded.photo_data,updated_at=CURRENT_TIMESTAMP
+        photo_data=excluded.photo_data,signature_data=excluded.signature_data,
+        document_data=excluded.document_data,document_name=excluded.document_name,updated_at=CURRENT_TIMESTAMP
     `).run({user_id:req.user.id,...fields});
     res.json({ok:true,message:'प्रोफाइल सेव हो गई।'});
   });

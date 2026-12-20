@@ -478,7 +478,11 @@
     <h2>📁 मेरा Student Record</h2>
     <p>अपनी प्रोफाइल, कोर्स प्रगति, Quiz अंक, उपस्थिति और प्रमाण-पत्र देखें।</p>
     <form id="bpStudentProfileForm" class="bp-record-grid">
-      <label>मोबाइल नंबर<input id="bpProfilePhone" maxlength="30"></label>
+      <div class="bp-profile-media bp-record-wide">
+        <div class="bp-profile-photo-wrap"><img id="bpProfilePhotoPreview" alt="Student profile photo" hidden><span id="bpProfilePhotoPlaceholder">👤</span></div>
+        <label>प्रोफाइल फोटो (JPG/PNG/WEBP, 280 KB तक)<input id="bpProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <label>मोबाइल नंबर<input id="bpProfilePhone" type="tel" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="10 अंकों का मोबाइल नंबर"></label>
       <label>जन्मतिथि<input id="bpProfileDob" type="date"></label>
       <label>लिंग<select id="bpProfileGender"><option value="">चुनें</option><option>पुरुष</option><option>महिला</option><option>अन्य</option></select></label>
       <label>अभिभावक का नाम<input id="bpProfileGuardian" maxlength="120"></label>
@@ -486,7 +490,13 @@
       <label>जिला<input id="bpProfileDistrict" maxlength="100"></label>
       <label>राज्य<input id="bpProfileState" maxlength="100"></label>
       <label class="bp-record-wide">पता<textarea id="bpProfileAddress" maxlength="240"></textarea></label>
-      <button class="primary" type="submit">प्रोफाइल सेव करें</button><span id="bpStudentRecordMsg" role="status"></span>
+      <div class="bp-profile-upload bp-record-wide">
+        <label>हस्ताक्षर (वैकल्पिक, JPG/PNG/WEBP, 150 KB तक)<input id="bpProfileSignature" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <img id="bpProfileSignaturePreview" alt="Signature preview" hidden>
+        <label>दस्तावेज़ (वैकल्पिक: Student ID या प्रमाण-पत्र; PDF/छवि, 1 MB तक)<input id="bpProfileDocument" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+        <p id="bpProfileDocumentName" class="bp-upload-note">आधार नंबर या संवेदनशील दस्तावेज़ अपलोड न करें।</p>
+      </div>
+      <button class="primary bp-record-wide" type="submit">प्रोफाइल सेव करें</button><span id="bpStudentRecordMsg" role="status"></span>
     </form>
     <div id="bpStudentRecordSummary" class="metrics"></div>
     <h3>मेरे कोर्स और प्रगति</h3><div id="bpStudentRecordCourses"></div>

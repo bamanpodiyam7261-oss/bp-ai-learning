@@ -16,11 +16,20 @@
     };
     for (const [id,value] of Object.entries(fields)) if ($(id)) $(id).value = value || "";
     window.bpStudentPhotoData = p.photo_data || "";
+    window.bpStudentSignatureData = p.signature_data || "";
+    window.bpStudentDocumentData = p.document_data || "";
+    window.bpStudentDocumentName = p.document_name || "";
+    const signaturePreview = $("bpProfileSignaturePreview");
+    if (signaturePreview) { if (p.signature_data) { signaturePreview.src=p.signature_data; signaturePreview.hidden=false; } else { signaturePreview.removeAttribute("src"); signaturePreview.hidden=true; } }
+    const documentName = $("bpProfileDocumentName");
+    if (documentName) documentName.textContent = p.document_name ? `सेव दस्तावेज़: ${p.document_name}` : "आधार नंबर या संवेदनशील दस्तावेज़ अपलोड न करें।";
     const photoPreview = $("bpProfilePhotoPreview");
     if (photoPreview) {
       if (p.photo_data) { photoPreview.src = p.photo_data; photoPreview.hidden = false; }
       else { photoPreview.removeAttribute("src"); photoPreview.hidden = true; }
     }
+    const photoPlaceholder=$("bpProfilePhotoPlaceholder");
+    if(photoPlaceholder) photoPlaceholder.hidden=!!p.photo_data;
 
     if ($("bpStudentRecordSummary")) {
       $("bpStudentRecordSummary").innerHTML = `
@@ -47,35 +56,47 @@
   }
 
   window.bpStudentPhotoData = "";
-  const photoInput = $("bpProfilePhoto");
-  if (photoInput) photoInput.addEventListener("change", () => {
-    const file = photoInput.files && photoInput.files[0];
-    if (!file) { window.bpStudentPhotoData = ""; return; }
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 280000) {
-      photoInput.value = "";
-      setText("bpStudentRecordMsg", "फोटो JPG/PNG/WEBP हो और 280 KB से छोटी हो।");
+  window.bpStudentSignatureData = "";
+  window.bpStudentDocumentData = "";
+  window.bpStudentDocumentName = "";
+  function readUpload(inputId, maxBytes, allowedTypes, onLoad) {
+    const input=$(inputId), file=input?.files?.[0];
+    if (!file) return;
+    if (!allowedTypes.includes(file.type) || file.size > maxBytes) {
+      input.value="";
+      setText("bpStudentRecordMsg", `कृपया सही फॉर्मेट की फाइल चुनें; अधिकतम आकार ${Math.round(maxBytes/1024)} KB है।`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      window.bpStudentPhotoData = String(reader.result || "");
-      const preview = $("bpProfilePhotoPreview");
-      if (preview) { preview.src = window.bpStudentPhotoData; preview.hidden = false; }
-    };
+    const reader=new FileReader();
+    reader.onload=()=>onLoad(String(reader.result||""),file);
+    reader.onerror=()=>setText("bpStudentRecordMsg","फाइल पढ़ी नहीं जा सकी। दोबारा कोशिश करें।");
     reader.readAsDataURL(file);
-  });
+  }
+  $("bpProfilePhoto")?.addEventListener("change",()=>readUpload("bpProfilePhoto",280000,["image/jpeg","image/png","image/webp"],data=>{
+    window.bpStudentPhotoData=data; const preview=$("bpProfilePhotoPreview"), placeholder=$("bpProfilePhotoPlaceholder");
+    if(preview){preview.src=data;preview.hidden=false;} if(placeholder) placeholder.hidden=true;
+  }));
+  $("bpProfileSignature")?.addEventListener("change",()=>readUpload("bpProfileSignature",150000,["image/jpeg","image/png","image/webp"],data=>{
+    window.bpStudentSignatureData=data; const preview=$("bpProfileSignaturePreview"); if(preview){preview.src=data;preview.hidden=false;}
+  }));
+  $("bpProfileDocument")?.addEventListener("change",()=>readUpload("bpProfileDocument",1000000,["application/pdf","image/jpeg","image/png","image/webp"],(data,file)=>{
+    window.bpStudentDocumentData=data; window.bpStudentDocumentName=file.name;
+    setText("bpProfileDocumentName",`चुनी गई फाइल: ${file.name}`);
+  }));
 
   if ($("bpStudentProfileForm")) $("bpStudentProfileForm").addEventListener("submit", async e => {
     e.preventDefault();
     const body = {
-      phone:$("bpProfilePhone").value, dob:$("bpProfileDob").value,
+      phone:$("bpProfilePhone").value.trim(), dob:$("bpProfileDob").value,
       gender:$("bpProfileGender").value, guardian:$("bpProfileGuardian").value,
       enrollment:$("bpProfileEnrollment").value, district:$("bpProfileDistrict").value,
-      state:$("bpProfileState").value, address:$("bpProfileAddress").value
+      state:$("bpProfileState").value, address:$("bpProfileAddress").value,
+      photoData:window.bpStudentPhotoData, signatureData:window.bpStudentSignatureData,
+      documentData:window.bpStudentDocumentData, documentName:window.bpStudentDocumentName
     };
+    if (body.phone && !/^\d{10}$/.test(body.phone)) { setText("bpStudentRecordMsg","मोबाइल नंबर 10 अंकों का दर्ज करें।"); return; }
     try {
       const result = await api("/api/student/profile",{method:"PUT",body:JSON.stringify(body)});
-      window.bpStudentPhotoData = "";
       setText("bpStudentRecordMsg",result.message || "प्रोफाइल सेव हो गई। अब यह Admin Dashboard में दिखाई देगी।");
       await loadMyRecord();
     } catch(e) { setText("bpStudentRecordMsg",e.message); }
@@ -91,7 +112,7 @@
       const certificateRows=r.certificates.map(c=>`<tr><td>${escHtml(c.course_title)}</td><td>${escHtml(c.certificate_code)}</td><td>${Number(c.percentage).toFixed(2)}%</td><td>${escHtml(c.grade)}</td><td>${escHtml(c.status)}</td><td>${escHtml(c.issued_at)}</td></tr>`).join('');
       return `<section class="student"><h2>${index+1}. ${escHtml(r.student.name)}</h2>
         <p><b>Email:</b> ${escHtml(r.student.email)} &nbsp; <b>Account created:</b> ${escHtml(r.student.created_at)}</p>
-        ${p.photo_data ? `<p><img src="${p.photo_data}" alt="Student photo" style="width:80px;height:80px;object-fit:cover"></p>` : ''}
+        ${p.photo_data ? `<p><img src="${p.photo_data}" alt="Student photo" style="width:80px;height:80px;object-fit:cover;border-radius:50%"></p>` : ''}${p.signature_data ? `<p><b>हस्ताक्षर:</b><br><img src="${p.signature_data}" alt="Signature" style="max-width:180px;max-height:70px"></p>` : ''}${p.document_data ? `<p><b>दस्तावेज़:</b> ${escHtml(p.document_name||'अपलोड की गई फाइल')} (Admin रिकॉर्ड में उपलब्ध)</p>` : ''}
         <h3>प्रोफाइल</h3><p><b>मोबाइल:</b> ${escHtml(p.phone||'—')} | <b>जन्मतिथि:</b> ${escHtml(p.dob||'—')} | <b>लिंग:</b> ${escHtml(p.gender||'—')}</p>
         <p><b>अभिभावक:</b> ${escHtml(p.guardian||'—')} | <b>Enrollment:</b> ${escHtml(p.enrollment||'—')}</p>
         <p><b>जिला:</b> ${escHtml(p.district||'—')} | <b>राज्य:</b> ${escHtml(p.state||'—')}</p><p><b>पता:</b> ${escHtml(p.address||'—')}</p>
@@ -132,8 +153,11 @@
     const certs=record.certificates.map(c=>`<div class="bp-record-card">${safe(c.course_title)} · ${safe(c.certificate_code)} · ${safe(c.status)}</div>`).join("");
     $("bpAdminRecordDetail").innerHTML=`
       <div class="bp-record-card"><h3>${safe(record.student.name)}</h3>
+      ${p.photo_data?`<img src="${p.photo_data}" alt="Student photo" style="width:92px;height:92px;object-fit:cover;border-radius:50%">`:''}
       <p>${safe(record.student.email)} · ${safe(p.phone||'मोबाइल नहीं दिया')} · Enrollment: ${safe(p.enrollment||'—')}</p>
-      <p>जिला: ${safe(p.district||'—')}, ${safe(p.state||'—')} · पता: ${safe(p.address||'—')}</p></div>
+      <p>जिला: ${safe(p.district||'—')}, ${safe(p.state||'—')} · पता: ${safe(p.address||'—')}</p>
+      ${p.signature_data?`<p>हस्ताक्षर:<br><img src="${p.signature_data}" alt="Signature" style="max-width:180px;max-height:70px"></p>`:''}
+      ${p.document_data?`<p>दस्तावेज़: ${safe(p.document_name||'Uploaded file')} <a href="${p.document_data}" download="${safe(p.document_name||'student-document')}">देखें / डाउनलोड करें</a></p>`:''}</div>
       <h4>कोर्स</h4>${courses||'<p>कोई रिकॉर्ड नहीं।</p>'}
       <h4>Quiz</h4>${quizzes||'<p>कोई रिकॉर्ड नहीं।</p>'}
       <h4>उपस्थिति</h4>${attendance||'<p>कोई रिकॉर्ड नहीं।</p>'}
