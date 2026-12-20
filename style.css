@@ -1719,3 +1719,82 @@ footer {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ==========================================================
+   BP AI LEARNING — FULL GLASSMORPHISM / NEON THEME
+   Safe visual override: keeps existing IDs, forms and scripts.
+   ========================================================== */
+:root{
+ --bp-bg:#030712;--bp-panel:rgba(9,25,49,.72);--bp-panel2:rgba(12,35,65,.78);
+ --bp-border:rgba(139,199,255,.30);--bp-text:#edf6ff;--bp-muted:#aec5dc;
+ --bp-cyan:#42dcff;--bp-violet:#b65cff;--bp-pink:#ff4bd8;
+}
+html{background:var(--bp-bg);scroll-padding-top:100px}
+body{background:radial-gradient(ellipse at 12% 8%,rgba(117,0,255,.22),transparent 34%),radial-gradient(ellipse at 88% 28%,rgba(0,145,255,.18),transparent 36%),linear-gradient(145deg,#02040b,#06152b 55%,#030817)!important;color:var(--bp-text)!important;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(circle at 50% 100%,rgba(0,210,255,.08),transparent 42%)}
+header,header.bp-premium-header{background:rgba(2,8,20,.78)!important;border:1px solid rgba(109,190,255,.22)!important;border-top:0!important;backdrop-filter:blur(22px) saturate(150%)!important;box-shadow:0 12px 35px #0008,0 1px 0 #9b63ff33!important}
+.brand,header .brand,header .bp-header-brand{color:#fff!important}
+.brand small,header .brand small,.bp-header-brand small{color:#b9d7f2!important}
+.bp-3d-logo{box-shadow:0 0 18px #a84dff88,0 0 34px #00d9ff55!important}
+nav.bp-main-nav{background:rgba(5,13,31,.74)!important;border:1px solid rgba(111,197,255,.34)!important;border-radius:22px!important;box-shadow:0 16px 35px #0008,inset 0 1px 0 #ffffff20,0 0 22px #772cff30!important;backdrop-filter:blur(24px) saturate(160%)!important}
+.bp-main-nav a{color:#eaf7ff!important;background:linear-gradient(145deg,rgba(34,65,105,.78),rgba(9,24,48,.88))!important;border:1px solid rgba(107,196,255,.35)!important;border-radius:14px!important;box-shadow:0 5px 0 #020918,0 0 14px #00cfff22!important;transition:transform .2s,box-shadow .2s,background .2s!important}
+.bp-main-nav a:hover{transform:translateY(-3px)!important;box-shadow:0 8px 0 #020918,0 0 20px #a54dff66!important;background:linear-gradient(145deg,#3c2870,#0c3456)!important}
+.hero,.bp-showcase-hero,.tutor,.admin,.adminform,.bp-studio-shell,.bp-feature-section,.bp-library-section,#bpStudentRecordPanel,#studentCertificates,#bpStudentQuizPanel,#bpAdminStudentRecords,#bpAdminQuizPanel,#certificateAdminPanel,.bp-helpdesk-panel,.chatbox,.bp-script-layout,.bp-classroom-grid{
+ background:linear-gradient(145deg,rgba(12,35,65,.78),rgba(4,15,34,.78))!important;color:var(--bp-text)!important;border:1px solid var(--bp-border)!important;border-radius:24px!important;backdrop-filter:blur(20px) saturate(145%)!important;box-shadow:0 18px 42px #0007,inset 0 1px 0 #ffffff16,0 0 24px rgba(0,174,255,.08)!important
+}
+.hero{position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:340px;height:340px;right:-110px;top:-150px;border-radius:50%;border:1px solid #c05cff88;box-shadow:0 0 35px #a13cff66,inset 0 0 35px #00cfff33;pointer-events:none}
+.hero h1,.hero h2,.section h2,.section h3,.admin h2,.admin h3,.bp-library-heading h2{color:#f2f8ff!important;text-shadow:0 0 18px #55cfff22}
+.hero p,.section p,.tutor p,.course p,.bp-library-section p,.adminform p{color:var(--bp-muted)!important}
+.eyebrow{color:#72e8ff!important;text-shadow:0 0 12px #00cfff88}
+.metrics>div,.course,.bp-book-card,.bp-record-card,.modal-card,.bp-helpdesk-messages,.chatbox,.bp-script-sidebar,.bp-script-tip{
+ background:linear-gradient(145deg,rgba(20,48,80,.82),rgba(5,19,40,.88))!important;color:#eff8ff!important;border:1px solid rgba(126,199,255,.30)!important;border-radius:19px!important;box-shadow:0 12px 28px #0006,inset 0 1px 0 #ffffff18,0 0 16px #00cfff12!important;backdrop-filter:blur(18px)!important
+}
+.course:hover,.bp-book-card:hover{transform:translateY(-5px)!important;box-shadow:0 18px 34px #0008,0 0 22px #a64dff44!important}
+.course h3,.bp-book-card h3,.bp-book-card h4,.metrics b{color:#eaf8ff!important}
+.courseicon,.bp-book-icon,.orb{background:linear-gradient(145deg,#4c2c87,#075078)!important;color:#fff!important;box-shadow:0 0 18px #9d4dff55,0 5px 0 #061326!important}
+.primary,.course button,.bp-book-actions a,.bp-book-actions button{color:#fff!important;background:linear-gradient(110deg,#087dce,#7136c9 58%,#b52cc0)!important;border:1px solid #a9dfff66!important;border-radius:13px!important;box-shadow:0 6px 0 #07152d,0 0 18px #753bff55!important;transition:transform .18s,filter .18s!important}
+.primary:hover,.course button:hover,.bp-book-actions a:hover,.bp-book-actions button:hover{filter:brightness(1.18);transform:translateY(-2px)}
+.secondary,.outline{color:#e8f6ff!important;background:rgba(255,255,255,.07)!important;border:1px solid #83cfff66!important;border-radius:13px!important;backdrop-filter:blur(12px)!important}
+input,select,textarea,#search,#cTitle,#cDesc,#cContent,#lang{color:#f0f8ff!important;background:rgba(2,13,29,.78)!important;border:1px solid rgba(117,194,255,.38)!important;border-radius:13px!important;box-shadow:inset 0 2px 8px #0006,0 0 12px #00bfff0c!important}
+input::placeholder,textarea::placeholder{color:#91abc4!important}
+input:focus,select:focus,textarea:focus{outline:none!important;border-color:#9c6cff!important;box-shadow:0 0 0 3px #a04dff25,0 0 20px #00cfff33!important}
+.adminform{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center}
+.adminform h3,.adminform h2{width:100%;text-align:center}
+#bpStudentRecordPanel,#studentCertificates,#bpStudentQuizPanel,#bpAdminStudentRecords,#bpAdminQuizPanel,#certificateAdminPanel{text-align:center;justify-content:center}
+#bpStudentRecordPanel .bp-record-grid{justify-items:center;grid-template-columns:repeat(2,minmax(0,1fr))}
+#bpStudentRecordPanel .bp-record-grid>*{max-width:420px;width:100%;margin-inline:auto}
+#bpStudentRecordPanel .bp-record-grid label{text-align:left}
+#bpStudentRecordPanel .bp-record-grid .bp-record-wide{grid-column:1/-1;max-width:100%}
+#bpStudentRecordCourses,#bpStudentRecordQuizzes,#bpStudentRecordAttendance,#bpStudentRecordCertificates,#studentCertificatesList,#studentQuizList,#studentQuizResults,#adminCourses,#adminUsers,#adminCertificates,#bpAdminRecordList,#bpAdminRecordDetail{width:100%;max-width:100%;margin-inline:auto;color:#eaf6ff}
+.adminrow{color:#eaf6ff!important;border-color:#ffffff20!important;background:rgba(255,255,255,.025)!important}
+.bot{background:rgba(82,56,145,.42)!important;color:#f3edff!important}.mine{background:rgba(0,119,151,.38)!important;color:#e8fbff!important}
+.chatbox,.modal-card{color:#eff8ff!important}.modal{background:rgba(0,3,12,.82)!important;backdrop-filter:blur(10px)}
+footer{background:rgba(2,8,20,.9)!important;border-top:1px solid #70caff33!important;color:#f0f8ff!important}
+footer small,footer span{color:#a9c3dc!important}
+.bp-record-card,.bp-record-table{color:#eaf6ff!important;border-color:#75caff44!important}
+.bp-record-table table{color:#eaf6ff!important}
+.bp-record-table th,.bp-record-table td{border-color:#ffffff22!important}
+::selection{background:#8e43df;color:white}
+@media(max-width:760px){
+ body{background:radial-gradient(ellipse at 10% 8%,#40106b66,transparent 38%),radial-gradient(ellipse at 95% 40%,#064b7966,transparent 42%),#030916!important}
+ .hero,.admin,.adminform,.tutor,.bp-library-section,#bpStudentRecordPanel,#studentCertificates,#bpStudentQuizPanel{width:calc(100% - 22px)!important;max-width:calc(100% - 22px)!important;margin-left:auto!important;margin-right:auto!important;padding:20px!important}
+ .bp-main-nav{display:flex!important;overflow-x:auto!important;flex-wrap:nowrap!important;justify-content:flex-start!important;scrollbar-width:none!important}
+ .bp-main-nav::-webkit-scrollbar{display:none}
+ .bp-main-nav a{flex:0 0 auto!important;min-width:138px!important}
+ .grid,#courses .grid,#courseGrid.grid,.bp-book-grid{grid-template-columns:minmax(0,1fr)!important;justify-items:center!important}
+ .grid>* ,#courseGrid>* ,.bp-book-grid>*{width:100%;max-width:440px;margin-inline:auto}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #bpStudentRecordPanel .bp-record-grid{grid-template-columns:minmax(0,1fr)!important}
+ #bpStudentRecordPanel .bp-record-grid .bp-record-wide{grid-column:auto}
+ .section{padding-left:10px!important;padding-right:10px!important}
+}
+@media(prefers-reduced-motion:no-preference){.course,.bp-book-card,.adminform,.metrics>div{animation:bpGlassRise .55s ease both}@keyframes bpGlassRise{from{opacity:.0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}}
+/* Desktop floating glass sidebar; mobile retains swipe navigation */
+@media(min-width:1100px){
+ #studentDashboard{padding-left:270px!important}
+ #studentDashboard>.bp-main-nav{position:fixed!important;left:18px!important;top:112px!important;bottom:22px!important;width:226px!important;max-width:226px!important;height:auto!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;overflow-y:auto!important;overflow-x:hidden!important;padding:18px 13px!important;gap:12px!important;border-radius:24px!important;z-index:20!important}
+ #studentDashboard>.bp-main-nav a{flex:0 0 auto!important;width:100%!important;min-width:0!important;justify-content:flex-start!important;text-align:left!important;padding:14px 15px!important;white-space:normal!important}
+ #studentDashboard>.hero,#studentDashboard>.section{max-width:1240px!important}
+}
+@media(max-width:1099px){#studentDashboard{padding-left:0!important}}
