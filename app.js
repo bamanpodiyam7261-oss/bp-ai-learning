@@ -679,6 +679,81 @@ if ($("chatForm")) {
   };
 }
 
+
+// ============================================
+// BP STUDENT HELP DESK - AI CHAT
+// ============================================
+let bpHelpDeskHistory = [];
+
+function addBPHelpDeskBubble(message, type) {
+  const box = $("bpHelpDeskMessages");
+  if (!box) return null;
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble " + type;
+  bubble.textContent = message;
+  box.appendChild(bubble);
+  box.scrollTop = box.scrollHeight;
+  return bubble;
+}
+
+if ($("bpHelpDeskForm")) {
+  $("bpHelpDeskForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const input = $("bpHelpDeskInput");
+    const sendButton = $("bpHelpDeskSend");
+    const language = $("bpHelpDeskLanguage")?.value || "Hindi";
+    const message = input?.value.trim() || "";
+
+    if (!message) {
+      setText("bpHelpDeskStatus", "कृपया पहले अपनी समस्या लिखें।");
+      return;
+    }
+
+    if (!user || user.role !== "student") {
+      setText("bpHelpDeskStatus", "Help Desk इस्तेमाल करने के लिए पहले Student Login करें।");
+      return;
+    }
+
+    addBPHelpDeskBubble(message, "mine");
+    input.value = "";
+
+    const pending = addBPHelpDeskBubble("आपकी समस्या समझ रहा हूँ…", "bot");
+    if (sendButton) sendButton.disabled = true;
+    setText("bpHelpDeskStatus", "AI सहायता तैयार कर रहा है...");
+
+    try {
+      const data = await api("/api/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          mode: "helpdesk",
+          message,
+          language,
+          history: bpHelpDeskHistory
+        })
+      });
+
+      const reply = data.reply || "माफ़ कीजिए, अभी जवाब प्राप्त नहीं हुआ।";
+      if (pending) pending.textContent = reply;
+
+      bpHelpDeskHistory.push(
+        { role: "user", content: message },
+        { role: "assistant", content: reply }
+      );
+      bpHelpDeskHistory = bpHelpDeskHistory.slice(-8);
+
+      setText("bpHelpDeskStatus", "जवाब मिल गया। आप आगे सवाल भी पूछ सकते हैं।");
+    } catch (error) {
+      if (pending) pending.textContent = "समस्या: " + error.message;
+      setText("bpHelpDeskStatus", "जवाब नहीं मिल पाया। कृपया दोबारा कोशिश करें।");
+    } finally {
+      if (sendButton) sendButton.disabled = false;
+      if (input) input.focus();
+    }
+  });
+}
+
 function addBubble(message, type) {
   const element = document.createElement("div");
 
