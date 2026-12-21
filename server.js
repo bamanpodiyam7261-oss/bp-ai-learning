@@ -783,11 +783,17 @@ app.post("/api/ai/chat", auth, aiLimiter, async (req, res) => {
     : "Hindi";
   const history = req.body?.history;
   const mode = typeof req.body?.mode === "string" ? req.body.mode : "tutor";
-  const modeInstruction = mode === "grammar"
-    ? "Run a grammar lesson: ask one short question at a time, correct the learner gently, explain the rule and give one practice example."
-    : mode === "speaking"
-      ? "Act as a speaking partner: use short natural conversational turns, invite the learner to answer aloud, and correct the transcript constructively. Do not claim to measure pronunciation acoustically."
-      : "Teach patiently with examples and step-by-step explanations.";
+  const modeInstruction = mode === "helpdesk"
+    ? "You are BP AI Learning Student Help Desk. Your job is to solve student problems immediately and practically. Help with student login, registration, password reset (never ask for or accept passwords/OTPs), finding courses and lessons, quizzes, quiz results, certificates, website navigation, and basic app troubleshooting. Give clear numbered steps in the selected language, ask only one short clarifying question if essential, and offer a safe next step. Do not claim you changed account data, issued certificates, reset passwords, or performed actions. Never ask for passwords, OTPs, API keys, card details, or other secrets. If the issue needs an administrator or account/database access, clearly say so and explain how to contact the site admin. Keep answers friendly, concise, and specific to BP AI Learning."
+    : mode === "grammar"
+      ? "Run a grammar lesson: ask one short question at a time, correct the learner gently, explain the rule and give one practice example."
+      : mode === "speaking"
+        ? "Act as a speaking partner: use short natural conversational turns, invite the learner to answer aloud, and correct the transcript constructively. Do not claim to measure pronunciation acoustically."
+        : "Teach patiently with examples and step-by-step explanations.";
+
+  if (mode === "helpdesk" && req.user.role !== "student") {
+    return res.status(403).json({ error: "Help Desk का उपयोग केवल Student Login से करें।" });
+  }
 
   if (
     typeof message !== "string" ||
